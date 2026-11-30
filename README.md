@@ -2,42 +2,6 @@
 
 Melodix is a premium, high-performance **free music streaming** application built with React Native and Expo. It features a stunning glassmorphism-inspired UI and a custom native audio engine for unparalleled sound control, providing unlimited access to millions of songs with no ads.
 
-## 📱 Previews
-
-<div align="center">
-  <table>
-    <tr>
-      <td><img src="./assets/previews/home.jpg" width="200" alt="Home" /></td>
-      <td><img src="./assets/previews/player.jpg" width="200" alt="Player" /></td>
-      <td><img src="./assets/previews/search.jpg" width="200" alt="Search" /></td>
-    </tr>
-    <tr>
-      <td align="center"><b>Home</b></td>
-      <td align="center"><b>Player</b></td>
-      <td align="center"><b>Search</b></td>
-    </tr>
-    <tr>
-      <td><img src="./assets/previews/audio_effects.jpg" width="200" alt="Audio Effects" /></td>
-      <td><img src="./assets/previews/settings.jpg" width="200" alt="Settings" /></td>
-      <td><img src="./assets/previews/library.jpg" width="200" alt="Library" /></td>
-    </tr>
-    <tr>
-      <td align="center"><b>Audio Effects</b></td>
-      <td align="center"><b>Settings</b></td>
-      <td align="center"><b>Library</b></td>
-    </tr>
-    <tr>
-      <td><img src="./assets/previews/lyrics.jpg" width="200" alt="Lyrics" /></td>
-      <td><img src="./assets/previews/app_icon.jpg" width="200" alt="App Icon" /></td>
-      <td><img src="./assets/previews/login.jpg" width="200" alt="Login" /></td>
-    </tr>
-    <tr>
-      <td align="center"><b>Lyrics</b></td>
-      <td align="center"><b>App Icon</b></td>
-      <td align="center"><b>Login</b></td>
-    </tr>
-  </table>
-</div>
 
 ## ✨ Key Features
 
