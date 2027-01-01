@@ -1,5 +1,5 @@
-import type { DiscordState } from '@opentune/shared/bridge';
-import { fromBase64Url, SHARE_TTL_MS, shareKey, shareOpen, shareSeal, shareSecret, toBase64Url } from '@opentune/shared/share';
+import type { DiscordState } from '@melodix/shared/bridge';
+import { fromBase64Url, SHARE_TTL_MS, shareKey, shareOpen, shareSeal, shareSecret, toBase64Url } from '@melodix/shared/share';
 import { AVAILABLE, DISCORD_ORIGINS, discordState, keepToken } from './discord';
 
 /**

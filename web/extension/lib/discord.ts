@@ -1,4 +1,4 @@
-import type { DiscordNowPlaying, DiscordPresenceOptions, DiscordState } from '@opentune/shared/bridge';
+import type { DiscordNowPlaying, DiscordPresenceOptions, DiscordState } from '@melodix/shared/bridge';
 import { installDiscordFetchRule } from './rules';
 
 declare const __DISCORD_PRESENCE__: boolean;
@@ -35,7 +35,7 @@ declare const __DISCORD_APP_ID__: string;
 export const APPLICATION_ID: string = __DISCORD_APP_ID__;
 const GATEWAY = 'wss://gateway.discord.gg/?v=9&encoding=json';
 const API = 'https://discord.com/api/v9';
-const PROJECT_URL = 'https://github.com/justshivv/Opentune';
+const PROJECT_URL = 'https://github.com/justshivv/Melodix';
 const DEFAULT_BUTTON_1 = 'Listen on YouTube Music';
 const DEFAULT_BUTTON_2 = 'Visit NepTune';
 const APP_NAME = 'NepTune';
@@ -608,7 +608,7 @@ function readToken(): string {
     if (!chunks) return '';
     let found = '';
     chunks.push([
-      [Symbol('opentune')],
+      [Symbol('melodix')],
       {},
       (require: { c: Record<string, Module> }) => {
         for (const id in require.c) {

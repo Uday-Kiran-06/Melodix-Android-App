@@ -41,7 +41,7 @@
     <script>
       // Left out with motion off in Settings, or reduced motion in the system, as the rest of the opening is.
       try {
-        var a = JSON.parse(localStorage.getItem('opentune:appearance') || '{}');
+        var a = JSON.parse(localStorage.getItem('melodix:appearance') || '{}');
         if (a.motion === false || matchMedia('(prefers-reduced-motion: reduce)').matches) document.getElementById('ot-splash').remove();
       } catch (e) {}
     </script>

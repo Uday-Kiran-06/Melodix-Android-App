@@ -10,10 +10,10 @@
 export const BRIDGE_PROTOCOL = 1;
 
 /** Tags every window message so the relay ignores everything else on the page. */
-export const BRIDGE_CHANNEL = 'opentune-bridge';
+export const BRIDGE_CHANNEL = 'melodix-bridge';
 
 /** The long-lived port the extension pushes `BridgeEvent`s on. */
-export const EVENTS_PORT = 'opentune-events';
+export const EVENTS_PORT = 'melodix-events';
 
 /** What the installed extension can do; `ping` reports it. */
 export type Capability =
@@ -90,7 +90,7 @@ export interface YtAccount {
 export interface YtAuthState {
   /** The browser holds a YouTube session (a SAPISID cookie). */
   browserSignedIn: boolean;
-  /** The user lets OpenTune use it; "Disconnect" turns this off without signing out of Google. */
+  /** The user lets Melodix use it; "Disconnect" turns this off without signing out of Google. */
   connected: boolean;
   /** True when signed-in requests will be made: signed in, connected, and a channel chosen. */
   signedIn: boolean;
@@ -109,7 +109,7 @@ export interface YtAuthState {
   retryAfterMs?: number | null;
 }
 
-/** The browser's open.spotify.com session, as OpenTune may use it (prompt §7.1). Names only, never tokens. */
+/** The browser's open.spotify.com session, as Melodix may use it (prompt §7.1). Names only, never tokens. */
 export interface SpotifyAuthState {
   /** The browser holds a Spotify session (an `sp_dc` cookie). */
   browserSignedIn: boolean;
@@ -168,7 +168,7 @@ export interface DiscordPresenceOptions {
   status: 'online' | 'idle' | 'dnd' | 'invisible';
   /** Lead with the song title rather than the artist in member lists. */
   useDetails: boolean;
-  /** Replaces "OpenTune" after "Listening to"; empty keeps it. */
+  /** Replaces "Melodix" after "Listening to"; empty keeps it. */
   activityName: string;
   button1Text: string;
   button1Visible: boolean;

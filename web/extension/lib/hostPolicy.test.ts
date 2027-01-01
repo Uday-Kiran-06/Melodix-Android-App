@@ -29,7 +29,7 @@ describe('lyricHeaders', () => {
 });
 
 describe('sortGrants', () => {
-  const required = ['https://*.youtube.com/*', 'https://justshivv.github.io/Opentune/player/*'];
+  const required = ['https://*.youtube.com/*', 'https://justshivv.github.io/Melodix/player/*'];
 
   it('sorts granted hosts into lyric sources and add-ons', () => {
     const granted = [
@@ -62,8 +62,8 @@ describe('sortGrants', () => {
     assert.equal(patternCovers('https://*.youtube.com/*', 'https://s.youtube.com'), true);
     assert.equal(patternCovers('https://*.youtube.com/*', 'https://notyoutube.com'), false);
     assert.equal(patternCovers('https://*.youtube.com/*', 'http://music.youtube.com'), false);
-    assert.equal(patternCovers('https://justshivv.github.io/Opentune/player/*', 'https://justshivv.github.io'), true);
-    assert.equal(patternCovers('https://justshivv.github.io/Opentune/player/*', 'https://someone.github.io'), false);
+    assert.equal(patternCovers('https://justshivv.github.io/Melodix/player/*', 'https://justshivv.github.io'), true);
+    assert.equal(patternCovers('https://justshivv.github.io/Melodix/player/*', 'https://someone.github.io'), false);
     assert.equal(patternCovers('http://localhost/*', 'http://localhost:5173'), true);
     assert.equal(patternCovers('<all_urls>', 'https://a.example'), false);
   });

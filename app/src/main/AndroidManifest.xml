@@ -55,14 +55,14 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <application
-        android:name=".OpenTuneApp"
+        android:name=".MelodixApp"
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
-        android:theme="@style/Theme.OpenTune"
+        android:theme="@style/Theme.Melodix"
         android:supportsRtl="true"
         android:localeConfig="@xml/locales_config"
         android:networkSecurityConfig="@xml/network_security_config">
@@ -72,7 +72,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="opentune" android:host="addon-approve" />
+                <data android:scheme="melodix" android:host="addon-approve" />
             </intent-filter>
         </activity>
         <!-- One copy of the app, ever: a song shared in, a link tapped or the
@@ -85,7 +85,7 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden"
-            android:theme="@style/Theme.OpenTune.Starting"
+            android:theme="@style/Theme.Melodix.Starting"
             android:supportsPictureInPicture="true"
             android:alwaysRetainTaskState="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale|keyboardHidden|locale|layoutDirection">
@@ -114,49 +114,49 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="opentune" android:host="pair" />
+                <data android:scheme="melodix" android:host="pair" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="opentune" android:host="add-source" />
+                <data android:scheme="melodix" android:host="add-source" />
             </intent-filter>
             <intent-filter tools:ignore="AppLinkWarning">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="justshivv.github.io" android:pathPrefix="/Opentune/pair/" />
+                <data android:scheme="https" android:host="justshivv.github.io" android:pathPrefix="/Melodix/pair/" />
             </intent-filter>
-            <!-- A watch's pairing code: opentune://watch/#<one-use key>. -->
+            <!-- A watch's pairing code: melodix://watch/#<one-use key>. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="opentune" android:host="watch" />
-                <!-- A TV's pairing code: opentune://tv/…#<one-use key>. -->
-                <data android:scheme="opentune" android:host="tv" />
+                <data android:scheme="melodix" android:host="watch" />
+                <!-- A TV's pairing code: melodix://tv/…#<one-use key>. -->
+                <data android:scheme="melodix" android:host="tv" />
             </intent-filter>
             <!-- A TV's code for pairing this phone as its remote, scanned with the camera app. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="opentune" android:host="remote" />
+                <data android:scheme="melodix" android:host="remote" />
             </intent-filter>
-            <!-- Adding this phone to the person's devices: opentune://connect/#<secret>. -->
+            <!-- Adding this phone to the person's devices: melodix://connect/#<secret>. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="opentune" android:host="connect" />
+                <data android:scheme="melodix" android:host="connect" />
             </intent-filter>
-            <!-- Invites to a Listen together room: opentune://together/<code>. -->
+            <!-- Invites to a Listen together room: melodix://together/<code>. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="opentune" android:host="together" />
+                <data android:scheme="melodix" android:host="together" />
             </intent-filter>
             <!-- GitHub Pages cannot publish assetlinks.json at the domain root;
                  browsers use the invite landing page when Android has no default handler. -->
@@ -164,14 +164,14 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="justshivv.github.io" android:pathPrefix="/Opentune/together/" />
+                <data android:scheme="https" android:host="justshivv.github.io" android:pathPrefix="/Melodix/together/" />
             </intent-filter>
-            <!-- "Play … on OpenTune" from the Assistant. -->
+            <!-- "Play … on Melodix" from the Assistant. -->
             <intent-filter>
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- Shared links ("Share to OpenTune"). -->
+            <!-- Shared links ("Share to Melodix"). -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -181,7 +181,7 @@
 
         <!-- MainActivity stays enabled for links, notifications and TV; only launcher aliases change. -->
         <activity-alias android:name=".icon.Classic" android:targetActivity=".MainActivity"
-            android:theme="@style/Theme.OpenTune.Starting.Classic"
+            android:theme="@style/Theme.Melodix.Starting.Classic"
             android:enabled="true" android:exported="true"
             android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="@string/app_name">
             <intent-filter>
@@ -190,7 +190,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".icon.Midnight" android:targetActivity=".MainActivity"
-            android:theme="@style/Theme.OpenTune.Starting.Midnight"
+            android:theme="@style/Theme.Melodix.Starting.Midnight"
             android:enabled="false" android:exported="true"
             android:icon="@mipmap/ic_launcher_midnight" android:roundIcon="@mipmap/ic_launcher_midnight" android:label="@string/app_name">
             <intent-filter>
@@ -199,7 +199,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".icon.Pearl" android:targetActivity=".MainActivity"
-            android:theme="@style/Theme.OpenTune.Starting.Pearl"
+            android:theme="@style/Theme.Melodix.Starting.Pearl"
             android:enabled="false" android:exported="true"
             android:icon="@mipmap/ic_launcher_pearl" android:roundIcon="@mipmap/ic_launcher_pearl" android:label="@string/app_name">
             <intent-filter>
@@ -208,7 +208,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".icon.Rose" android:targetActivity=".MainActivity"
-            android:theme="@style/Theme.OpenTune.Starting.Rose"
+            android:theme="@style/Theme.Melodix.Starting.Rose"
             android:enabled="false" android:exported="true"
             android:icon="@mipmap/ic_launcher_rose" android:roundIcon="@mipmap/ic_launcher_rose" android:label="@string/app_name">
             <intent-filter>
@@ -217,7 +217,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".icon.Ocean" android:targetActivity=".MainActivity"
-            android:theme="@style/Theme.OpenTune.Starting.Ocean"
+            android:theme="@style/Theme.Melodix.Starting.Ocean"
             android:enabled="false" android:exported="true"
             android:icon="@mipmap/ic_launcher_ocean" android:roundIcon="@mipmap/ic_launcher_ocean" android:label="@string/app_name">
             <intent-filter>
@@ -226,7 +226,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".icon.Aurora" android:targetActivity=".MainActivity"
-            android:theme="@style/Theme.OpenTune.Starting.Aurora"
+            android:theme="@style/Theme.Melodix.Starting.Aurora"
             android:enabled="false" android:exported="true"
             android:icon="@mipmap/ic_launcher_aurora" android:roundIcon="@mipmap/ic_launcher_aurora" android:label="@string/app_name">
             <intent-filter>
@@ -235,7 +235,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".icon.Gold" android:targetActivity=".MainActivity"
-            android:theme="@style/Theme.OpenTune.Starting.Gold"
+            android:theme="@style/Theme.Melodix.Starting.Gold"
             android:enabled="false" android:exported="true"
             android:icon="@mipmap/ic_launcher_gold" android:roundIcon="@mipmap/ic_launcher_gold" android:label="@string/app_name">
             <intent-filter>
@@ -244,7 +244,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".icon.Neon" android:targetActivity=".MainActivity"
-            android:theme="@style/Theme.OpenTune.Starting.Neon"
+            android:theme="@style/Theme.Melodix.Starting.Neon"
             android:enabled="false" android:exported="true"
             android:icon="@mipmap/ic_launcher_neon" android:roundIcon="@mipmap/ic_launcher_neon" android:label="@string/app_name">
             <intent-filter>
@@ -257,7 +257,7 @@
              launcher icon after the update; the app moves it to Classic when it next starts
              (retireAppIcons in AppIconDialog.kt). -->
         <activity-alias android:name=".icon.Kitty" android:targetActivity=".MainActivity"
-            android:theme="@style/Theme.OpenTune.Starting.Classic"
+            android:theme="@style/Theme.Melodix.Starting.Classic"
             android:enabled="false" android:exported="true"
             android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="@string/app_name">
             <intent-filter>
@@ -266,7 +266,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".icon.Sleepy" android:targetActivity=".MainActivity"
-            android:theme="@style/Theme.OpenTune.Starting.Classic"
+            android:theme="@style/Theme.Melodix.Starting.Classic"
             android:enabled="false" android:exported="true"
             android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="@string/app_name">
             <intent-filter>
@@ -275,7 +275,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".icon.Chef" android:targetActivity=".MainActivity"
-            android:theme="@style/Theme.OpenTune.Starting.Classic"
+            android:theme="@style/Theme.Melodix.Starting.Classic"
             android:enabled="false" android:exported="true"
             android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="@string/app_name">
             <intent-filter>
@@ -284,7 +284,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".icon.Bunny" android:targetActivity=".MainActivity"
-            android:theme="@style/Theme.OpenTune.Starting.Classic"
+            android:theme="@style/Theme.Melodix.Starting.Classic"
             android:enabled="false" android:exported="true"
             android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="@string/app_name">
             <intent-filter>
@@ -293,7 +293,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".icon.Skull" android:targetActivity=".MainActivity"
-            android:theme="@style/Theme.OpenTune.Starting.Classic"
+            android:theme="@style/Theme.Melodix.Starting.Classic"
             android:enabled="false" android:exported="true"
             android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="@string/app_name">
             <intent-filter>
@@ -302,7 +302,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".icon.Ember" android:targetActivity=".MainActivity"
-            android:theme="@style/Theme.OpenTune.Starting.Classic"
+            android:theme="@style/Theme.Melodix.Starting.Classic"
             android:enabled="false" android:exported="true"
             android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="@string/app_name">
             <intent-filter>
@@ -344,22 +344,22 @@
                 android:resource="@xml/share_paths" />
         </provider>
 
-        <!-- Shows OpenTune as a media app in Android Auto. -->
+        <!-- Shows Melodix as a media app in Android Auto. -->
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
         <meta-data
             android:name="com.google.android.gms.car.application.theme"
-            android:resource="@style/Theme.OpenTune.Car" />
+            android:resource="@style/Theme.Melodix.Car" />
         <meta-data
             android:name="androidx.car.app.TintableAttributionIcon"
-            android:resource="@drawable/ic_stat_opentune" />
+            android:resource="@drawable/ic_stat_melodix" />
 
         <!-- Exportify in its own screen, for "Export from Spotify". -->
         <activity
             android:name=".ui.spotify.ExportifyActivity"
             android:exported="false"
-            android:theme="@style/Theme.OpenTune"
+            android:theme="@style/Theme.Melodix"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- Account browsers fill their own window, outside the player and app chrome.
@@ -368,7 +368,7 @@
         <activity
             android:name=".ui.account.SignInActivity"
             android:exported="false"
-            android:theme="@style/Theme.OpenTune"
+            android:theme="@style/Theme.Melodix"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout" />
 
@@ -376,7 +376,7 @@
         <activity
             android:name=".ui.spotify.SpotifyConnectActivity"
             android:exported="false"
-            android:theme="@style/Theme.OpenTune"
+            android:theme="@style/Theme.Melodix"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- The home-screen widget. -->

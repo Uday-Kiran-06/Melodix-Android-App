@@ -1,8 +1,8 @@
 # Compile the app's own code ahead of time, so the first launches and the first
 # scrolls don't wait on the JIT to warm up. The libraries below ship no
 # profile of their own; Compose and the rest bring theirs.
-HSPLcom/opentune/**->**(**)**
-Lcom/opentune/**;
+HSPLcom/melodix/**->**(**)**
+Lcom/melodix/**;
 HSPLdev/chrisbanes/haze/**->**(**)**
 Ldev/chrisbanes/haze/**;
 HSPLcom/kyant/**->**(**)**
@@ -19,14 +19,14 @@ HSPLokio/**->**(**)**
 Lokio/**;
 
 # Opening path, named explicitly as well as covered by the wildcard above.
-HSPLcom/opentune/OpenTuneApp;-><init>()V
-HSPLcom/opentune/OpenTuneApp;->onCreate()V
-HSPLcom/opentune/MainActivity;-><init>()V
-HSPLcom/opentune/MainActivity;->onCreate(Landroid/os/Bundle;)V
-HSPLcom/opentune/data/Core;->init(Landroid/app/Application;ZLjava/lang/String;)V
-HSPLcom/opentune/data/OpeningGate;->begin()V
-HSPLcom/opentune/data/OpeningGate;->open()V
-Lcom/opentune/ui/AppRootKt;
-Lcom/opentune/ui/home/HomeScreenKt;
-Lcom/opentune/ui/components/HomeShellKt;
-Lcom/opentune/ui/components/OpeningRevealKt;
+HSPLcom/melodix/MelodixApp;-><init>()V
+HSPLcom/melodix/MelodixApp;->onCreate()V
+HSPLcom/melodix/MainActivity;-><init>()V
+HSPLcom/melodix/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/melodix/data/Core;->init(Landroid/app/Application;ZLjava/lang/String;)V
+HSPLcom/melodix/data/OpeningGate;->begin()V
+HSPLcom/melodix/data/OpeningGate;->open()V
+Lcom/melodix/ui/AppRootKt;
+Lcom/melodix/ui/home/HomeScreenKt;
+Lcom/melodix/ui/components/HomeShellKt;
+Lcom/melodix/ui/components/OpeningRevealKt;

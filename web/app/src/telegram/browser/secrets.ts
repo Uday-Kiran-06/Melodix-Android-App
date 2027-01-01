@@ -1,4 +1,4 @@
-import type { KeySafe } from '@opentune/shared/telegram/session';
+import type { KeySafe } from '@melodix/shared/telegram/session';
 import { SEALED_PREFIX } from '../names';
 import { KeyValue, openNeptuneDb, SECRETS, StorageUnavailable } from './idb';
 

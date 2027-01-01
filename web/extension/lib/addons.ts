@@ -1,5 +1,5 @@
-import { publicHttps } from '@opentune/shared/addons';
-import type { HttpRequest, HttpResponse } from '@opentune/shared/bridge';
+import { publicHttps } from '@melodix/shared/addons';
+import type { HttpRequest, HttpResponse } from '@melodix/shared/bridge';
 import { isReservedHost } from './hostPolicy';
 import { fetchWithDeadline, MB, readBounded } from './http';
 import { openExtensionPage } from './pages';

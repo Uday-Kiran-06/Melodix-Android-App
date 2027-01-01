@@ -1,4 +1,4 @@
-import type { TgFile, TgUpdate } from '@opentune/shared/telegram/types';
+import type { TgFile, TgUpdate } from '@melodix/shared/telegram/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadWhole, FetchStalled, fractionOf, progressOf, type FetchProgress } from './download';
 

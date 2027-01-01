@@ -63,8 +63,8 @@ checksum list and its signature are fetched only when that release is newer.
 
 ## Names before 1.2.0
 
-The Kotlin app was called OpenTune before 1.2.0, and its files were `OpenTune-<tag>-…`. From
-1.2.0 they are `NepTune-Classic-<tag>-…`. Its installers keep OpenTune's ids (the Windows
-upgrade code, the macOS bundle id, the `opentune` deb and rpm package), so installing 1.2.0
-over an OpenTune install upgrades it and keeps its settings. On macOS the new app is
-`NepTune Classic.app`; the old `OpenTune.app` stays in Applications until it's deleted.
+The Kotlin app was called Melodix before 1.2.0, and its files were `Melodix-<tag>-…`. From
+1.2.0 they are `NepTune-Classic-<tag>-…`. Its installers keep Melodix's ids (the Windows
+upgrade code, the macOS bundle id, the `melodix` deb and rpm package), so installing 1.2.0
+over an Melodix install upgrades it and keeps its settings. On macOS the new app is
+`NepTune Classic.app`; the old `Melodix.app` stays in Applications until it's deleted.

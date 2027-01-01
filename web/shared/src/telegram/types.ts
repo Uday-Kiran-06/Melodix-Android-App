@@ -1,6 +1,6 @@
 /**
  * Telegram as NepTune reads it: the same model as the phone app's
- * (core/src/main/java/com/opentune/data/telegram/TelegramClient.kt), in TypeScript. Pure types.
+ * (core/src/main/java/com/melodix/data/telegram/TelegramClient.kt), in TypeScript. Pure types.
  */
 
 /** An error Telegram answered with: its code and its message (FLOOD_WAIT_X, PHONE_CODE_INVALID…). */

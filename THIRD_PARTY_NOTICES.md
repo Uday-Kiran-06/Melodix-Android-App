@@ -166,7 +166,7 @@ are the `symbol_*` vector drawables, listed in `ui/theme/AppIcons.kt`.
 
 ## Lucide icons
 
-The desktop app's icons (`desktop/src/main/kotlin/com/opentune/desktop/Glyphs.kt`) are
+The desktop app's icons (`desktop/src/main/kotlin/com/melodix/desktop/Glyphs.kt`) are
 paths from [Lucide](https://lucide.dev) 0.460.0, only the ones the app uses, drawn at a
 slightly lighter stroke. Lucide is released under the ISC License:
 

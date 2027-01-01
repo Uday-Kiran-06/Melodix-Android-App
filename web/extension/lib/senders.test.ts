@@ -10,17 +10,17 @@ const ID = 'abcdefghijklmnopabcdefghijklmnop';
 
 describe('site', () => {
   it('writes manifest patterns for the player path and local development', () => {
-    assert.deepEqual(matchPatternsFor(SITES), ['https://justshivv.github.io/Opentune/player/*', 'http://localhost/*']);
+    assert.deepEqual(matchPatternsFor(SITES), ['https://justshivv.github.io/Melodix/player/*', 'http://localhost/*']);
   });
 
   it('accepts only the player path on GitHub Pages', () => {
-    assert.equal(isPlayerUrl('https://justshivv.github.io/Opentune/player/#/home', SITES), true);
-    assert.equal(isPlayerUrl('https://justshivv.github.io/Opentune/', SITES), false);
+    assert.equal(isPlayerUrl('https://justshivv.github.io/Melodix/player/#/home', SITES), true);
+    assert.equal(isPlayerUrl('https://justshivv.github.io/Melodix/', SITES), false);
     assert.equal(isPlayerUrl('https://justshivv.github.io/OtherProject/player/', SITES), false);
-    assert.equal(isPlayerUrl('https://justshivv.github.io/opentune/player/', SITES), false);
+    assert.equal(isPlayerUrl('https://justshivv.github.io/melodix/player/', SITES), false);
     // A dot segment is resolved before the path is compared.
-    assert.equal(isPlayerUrl('https://justshivv.github.io/Opentune/player/../../evil/', SITES), false);
-    assert.equal(isPlayerUrl('https://justshivv.github.io/Opentune/player/%2e%2e/%2e%2e/evil/', SITES), false);
+    assert.equal(isPlayerUrl('https://justshivv.github.io/Melodix/player/../../evil/', SITES), false);
+    assert.equal(isPlayerUrl('https://justshivv.github.io/Melodix/player/%2e%2e/%2e%2e/evil/', SITES), false);
   });
 
   it('matches the development origin by port', () => {
@@ -30,9 +30,9 @@ describe('site', () => {
   });
 
   it('refuses look-alike hosts, credentials and odd schemes', () => {
-    assert.equal(isPlayerUrl('https://justshivv.github.io.example.com/Opentune/player/', SITES), false);
-    assert.equal(isPlayerUrl('https://someone@justshivv.github.io/Opentune/player/', SITES), false);
-    assert.equal(isPlayerUrl('blob:https://justshivv.github.io/Opentune/player/x', SITES), false);
+    assert.equal(isPlayerUrl('https://justshivv.github.io.example.com/Melodix/player/', SITES), false);
+    assert.equal(isPlayerUrl('https://someone@justshivv.github.io/Melodix/player/', SITES), false);
+    assert.equal(isPlayerUrl('blob:https://justshivv.github.io/Melodix/player/x', SITES), false);
     assert.equal(isPlayerUrl('about:srcdoc', SITES), false);
     assert.equal(isPlayerUrl('not a url', SITES), false);
     assert.equal(isPlayerUrl(undefined, SITES), false);
@@ -41,7 +41,7 @@ describe('site', () => {
 
 describe('senders', () => {
   it('lets the player page in, with or without a reported origin', () => {
-    const url = 'https://justshivv.github.io/Opentune/player/';
+    const url = 'https://justshivv.github.io/Melodix/player/';
     assert.equal(isPlayerSender({ url, origin: 'https://justshivv.github.io' }, SITES), true);
     assert.equal(isPlayerSender({ url }, SITES), true); // Firefox's relay: no origin
   });
@@ -49,12 +49,12 @@ describe('senders', () => {
   it('lets in every page of the live player, hash routes and deep paths included', () => {
     const origin = 'https://justshivv.github.io';
     for (const url of [
-      'https://justshivv.github.io/Opentune/player/',
-      'https://justshivv.github.io/Opentune/player/#/artist/UCabcdefghijklmnopqrstuv',
-      'https://justshivv.github.io/Opentune/player/#/library/playlists',
-      'https://justshivv.github.io/Opentune/player/home',
-      'https://justshivv.github.io/Opentune/player/artist/UCabcdefghijklmnopqrstuv?tab=songs',
-      'https://justshivv.github.io/Opentune/player/library/playlists#top',
+      'https://justshivv.github.io/Melodix/player/',
+      'https://justshivv.github.io/Melodix/player/#/artist/UCabcdefghijklmnopqrstuv',
+      'https://justshivv.github.io/Melodix/player/#/library/playlists',
+      'https://justshivv.github.io/Melodix/player/home',
+      'https://justshivv.github.io/Melodix/player/artist/UCabcdefghijklmnopqrstuv?tab=songs',
+      'https://justshivv.github.io/Melodix/player/library/playlists#top',
     ]) {
       assert.equal(isPlayerSender({ url, origin }, SITES), true, url);
       assert.equal(isPlayerSender({ url }, SITES), true, url);
@@ -63,8 +63,8 @@ describe('senders', () => {
 
   it('refuses a frame whose origin differs from its URL', () => {
     assert.equal(isPlayerSender({ url: 'about:srcdoc', origin: 'https://justshivv.github.io' }, SITES), false);
-    assert.equal(isPlayerSender({ url: 'https://justshivv.github.io/Opentune/player/', origin: 'null' }, SITES), false);
-    assert.equal(isPlayerSender({ url: 'https://justshivv.github.io/Opentune/player/', origin: 'https://example.com' }, SITES), false);
+    assert.equal(isPlayerSender({ url: 'https://justshivv.github.io/Melodix/player/', origin: 'null' }, SITES), false);
+    assert.equal(isPlayerSender({ url: 'https://justshivv.github.io/Melodix/player/', origin: 'https://example.com' }, SITES), false);
   });
 
   it('knows its own pages by id and origin', () => {
@@ -74,7 +74,7 @@ describe('senders', () => {
     assert.equal(isOwnPage({ id: ID, url: 'chrome-extension://otherextensionidotherextension/popup.html' }, BASE, ID), false);
     assert.equal(isOwnPage({ id: ID, url: `${OWN}.evil/popup.html` }, BASE, ID), false);
     // The relay content script shares the id but sits on the player's page.
-    assert.equal(isOwnPage({ id: ID, url: 'https://justshivv.github.io/Opentune/player/' }, BASE, ID), false);
+    assert.equal(isOwnPage({ id: ID, url: 'https://justshivv.github.io/Melodix/player/' }, BASE, ID), false);
     assert.equal(isOwnPage({ id: ID, url: `${OWN}/popup.html`, origin: 'https://justshivv.github.io' }, BASE, ID), false);
   });
 

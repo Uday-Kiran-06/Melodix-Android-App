@@ -15,7 +15,7 @@ interface HomeDismissals {
   dismissPlaylists: (ids: string[]) => void;
 }
 
-const KEY = 'opentune:home-dismissals';
+const KEY = 'melodix:home-dismissals';
 
 type Saved = Pick<HomeDismissals, 'banners' | 'playlists'>;
 

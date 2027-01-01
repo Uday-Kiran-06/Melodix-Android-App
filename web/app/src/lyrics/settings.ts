@@ -22,7 +22,7 @@ interface LyricsSettings {
   reset: () => void;
 }
 
-const KEY = 'opentune:lyrics';
+const KEY = 'melodix:lyrics';
 type Saved = Pick<LyricsSettings, 'order' | 'disabled' | 'preferSyllables' | 'paxsenixKey'>;
 
 const DEFAULTS: Saved = {

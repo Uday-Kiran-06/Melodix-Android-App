@@ -1,10 +1,10 @@
 <resources>
-    <style name="Theme.OpenTune.Car" parent="android:Theme.Material">
+    <style name="Theme.Melodix.Car" parent="android:Theme.Material">
         <!-- Match the app's default red seed. The car host applies this accent. -->
         <item name="android:colorAccent">#E53935</item>
     </style>
     <!-- The framework has no DayNight Material theme; values-night swaps the parent. -->
-    <style name="Theme.OpenTune" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.Melodix" parent="android:Theme.Material.Light.NoActionBar">
         <!-- The opening field, so no frame before Compose is ever a white flash. -->
         <item name="android:windowBackground">@color/opening_field</item>
         <item name="android:windowLightStatusBar">true</item>
@@ -18,58 +18,58 @@
          itself. Each launcher alias carries its icon's starting theme (see the
          manifest), so the splash mark is the icon the person picked, never a
          fixed one. -->
-    <style name="Theme.OpenTune.Starting" parent="Theme.SplashScreen">
+    <style name="Theme.Melodix.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/opening_field</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_classic</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
-        <item name="postSplashScreenTheme">@style/Theme.OpenTune</item>
+        <item name="postSplashScreenTheme">@style/Theme.Melodix</item>
     </style>
-    <style name="Theme.OpenTune.Starting.Classic" parent="Theme.SplashScreen">
+    <style name="Theme.Melodix.Starting.Classic" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/opening_field</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_classic</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
-        <item name="postSplashScreenTheme">@style/Theme.OpenTune</item>
+        <item name="postSplashScreenTheme">@style/Theme.Melodix</item>
     </style>
-    <style name="Theme.OpenTune.Starting.Midnight" parent="Theme.SplashScreen">
+    <style name="Theme.Melodix.Starting.Midnight" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/opening_field</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_midnight</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
-        <item name="postSplashScreenTheme">@style/Theme.OpenTune</item>
+        <item name="postSplashScreenTheme">@style/Theme.Melodix</item>
     </style>
-    <style name="Theme.OpenTune.Starting.Pearl" parent="Theme.SplashScreen">
+    <style name="Theme.Melodix.Starting.Pearl" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/opening_field</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_pearl</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
-        <item name="postSplashScreenTheme">@style/Theme.OpenTune</item>
+        <item name="postSplashScreenTheme">@style/Theme.Melodix</item>
     </style>
-    <style name="Theme.OpenTune.Starting.Rose" parent="Theme.SplashScreen">
+    <style name="Theme.Melodix.Starting.Rose" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/opening_field</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_rose</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
-        <item name="postSplashScreenTheme">@style/Theme.OpenTune</item>
+        <item name="postSplashScreenTheme">@style/Theme.Melodix</item>
     </style>
-    <style name="Theme.OpenTune.Starting.Ocean" parent="Theme.SplashScreen">
+    <style name="Theme.Melodix.Starting.Ocean" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/opening_field</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_ocean</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
-        <item name="postSplashScreenTheme">@style/Theme.OpenTune</item>
+        <item name="postSplashScreenTheme">@style/Theme.Melodix</item>
     </style>
-    <style name="Theme.OpenTune.Starting.Aurora" parent="Theme.SplashScreen">
+    <style name="Theme.Melodix.Starting.Aurora" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/opening_field</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_aurora</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
-        <item name="postSplashScreenTheme">@style/Theme.OpenTune</item>
+        <item name="postSplashScreenTheme">@style/Theme.Melodix</item>
     </style>
-    <style name="Theme.OpenTune.Starting.Gold" parent="Theme.SplashScreen">
+    <style name="Theme.Melodix.Starting.Gold" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/opening_field</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_gold</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
-        <item name="postSplashScreenTheme">@style/Theme.OpenTune</item>
+        <item name="postSplashScreenTheme">@style/Theme.Melodix</item>
     </style>
-    <style name="Theme.OpenTune.Starting.Neon" parent="Theme.SplashScreen">
+    <style name="Theme.Melodix.Starting.Neon" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/opening_field</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_neon</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
-        <item name="postSplashScreenTheme">@style/Theme.OpenTune</item>
+        <item name="postSplashScreenTheme">@style/Theme.Melodix</item>
     </style>
 </resources>

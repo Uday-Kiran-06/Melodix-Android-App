@@ -1,4 +1,4 @@
-import { fromBase64Url, shareOpen, shareSeal, toBase64Url } from '@opentune/shared/share';
+import { fromBase64Url, shareOpen, shareSeal, toBase64Url } from '@melodix/shared/share';
 import { AdmitKem, newPrivateKey, toHex } from '@/together/crypto';
 import { RelayPool, signedEvent, type NostrEvent } from '@/together/nostr';
 import { CONNECT_RELAYS, type Transport, type TransportFactory } from '@/together/session';
@@ -9,10 +9,10 @@ const KIND = 21421;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const ENCODED = /^([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{22})$/;
-const APP_LINK = 'opentune://connect/invite#';
-const INFO = 'OpenTune connect invite v2';
-const CODE = 'OpenTune connect code v3';
-const COMMIT = 'OpenTune connect commit v3';
+const APP_LINK = 'melodix://connect/invite#';
+const INFO = 'Melodix connect invite v2';
+const CODE = 'Melodix connect code v3';
+const COMMIT = 'Melodix connect commit v3';
 const NONCE = 'connect/nonce';
 const REVEAL = 'connect/reveal';
 const OUTDATED = 'connect/outdated';
@@ -74,7 +74,7 @@ export class ConnectInvite {
 
   static async of(token: Uint8Array, commit: Uint8Array | null = null, accountEpoch: number | null = null): Promise<ConnectInvite> {
     if (token.length !== 32 || (commit && commit.length !== 16)) throw new Error('Not an invite');
-    return new ConnectInvite(token, toHex(await hkdf(token, 'opentune/connect/invite/tag', 16)), commit, accountEpoch);
+    return new ConnectInvite(token, toHex(await hkdf(token, 'melodix/connect/invite/tag', 16)), commit, accountEpoch);
   }
 
   /** A new link's invite into [group]. */
@@ -85,7 +85,7 @@ export class ConnectInvite {
 
   /** The invite the YouTube account keeps for [group]: the same on each of its devices; a new [epoch] makes another. */
   static async forAccount(group: ConnectGroup, epoch = 0): Promise<ConnectInvite> {
-    const info = epoch === 0 ? 'opentune/connect/account-invite' : `opentune/connect/account-invite/${epoch}`;
+    const info = epoch === 0 ? 'melodix/connect/account-invite' : `melodix/connect/account-invite/${epoch}`;
     return ConnectInvite.of(await hkdf(group.secret, info, 32), null, epoch);
   }
 
@@ -144,7 +144,7 @@ export class ConnectInvite {
 
   /** The key knocks and answers are sealed in, so the relays don't see who knocks. */
   async doorKey(): Promise<CryptoKey> {
-    const raw = await hkdf(this.token, 'opentune/connect/invite/door', 32);
+    const raw = await hkdf(this.token, 'melodix/connect/invite/door', 32);
     const key = await crypto.subtle.importKey('raw', raw as BufferSource, 'AES-GCM', false, ['encrypt', 'decrypt']);
     raw.fill(0);
     return key;
@@ -152,7 +152,7 @@ export class ConnectInvite {
 }
 
 /** The commitment a link into [group] carries: 16 bytes the group's secret derives for the invite. */
-export const commitFor = (group: ConnectGroup, invite: ConnectInvite) => hkdf(group.secret, `opentune/connect/invite-commit/${invite.tag}`, 16);
+export const commitFor = (group: ConnectGroup, invite: ConnectInvite) => hkdf(group.secret, `melodix/connect/invite-commit/${invite.tag}`, 16);
 
 /** A device knocking: its name and the one-use keys the answer is sealed for. */
 export interface Knock {

@@ -1,8 +1,8 @@
 // The phone's icons as the shared dock and side rail call them. The registry lives in
-// :core (com.opentune.ui.theme.AppIcons) as Material Symbols vector drawables, which the
+// :core (com.melodix.ui.theme.AppIcons) as Material Symbols vector drawables, which the
 // desktop has no Android resources to load, so the same symbols are built here from the
 // same path data, one entry per icon the shared files name.
-package com.opentune.ui.theme
+package com.melodix.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor

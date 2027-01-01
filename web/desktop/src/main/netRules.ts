@@ -22,9 +22,9 @@ export const WEB_PLAYER_ORIGIN = 'https://justshivv.github.io';
 
 /** NepTune's own services (web/app/src/config/remote.ts, addons/catalog.ts). */
 export const OWN_SERVICE_HOSTS = [
-  'addon-opentune.rethinknow.in',
-  'opentune-usage.create-a-new-site-with-sites.workers.dev',
-  'opentune-lossless-addon.create-a-new-site-with-sites.workers.dev',
+  'addon-melodix.rethinknow.in',
+  'melodix-usage.create-a-new-site-with-sites.workers.dev',
+  'melodix-lossless-addon.create-a-new-site-with-sites.workers.dev',
 ];
 
 interface Impersonation {
@@ -78,7 +78,7 @@ export function installNetRules(session: Session): void {
     const headers = { ...details.requestHeaders };
     if (rule === 'own-service') {
       if (Object.keys(headers).some((k) => k.toLowerCase() === 'origin')) setHeader(headers, 'Origin', WEB_PLAYER_ORIGIN);
-      setHeader(headers, 'Referer', `${WEB_PLAYER_ORIGIN}/Opentune/player/`);
+      setHeader(headers, 'Referer', `${WEB_PLAYER_ORIGIN}/Melodix/player/`);
       return callback({ requestHeaders: headers });
     }
     setHeader(headers, 'Origin', rule.origin);

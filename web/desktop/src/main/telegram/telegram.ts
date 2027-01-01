@@ -1,11 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { TelegramInfo } from '@opentune/shared/bridge';
-import { MB, TelegramCache } from '@opentune/shared/telegram/cache';
-import { TelegramService, type ArtStore, type ReadyParts } from '@opentune/shared/telegram/service';
-import type { ClientHandle, Device, KeySafe } from '@opentune/shared/telegram/session';
-import { TelegramStore, type LibraryStorage } from '@opentune/shared/telegram/store';
+import type { TelegramInfo } from '@melodix/shared/bridge';
+import { MB, TelegramCache } from '@melodix/shared/telegram/cache';
+import { TelegramService, type ArtStore, type ReadyParts } from '@melodix/shared/telegram/service';
+import type { ClientHandle, Device, KeySafe } from '@melodix/shared/telegram/session';
+import { TelegramStore, type LibraryStorage } from '@melodix/shared/telegram/store';
 import { TelegramStreamer } from './stream.ts';
 
 /** The start of the next song fetched ahead: playback streams, so only its start is needed. */
@@ -46,7 +46,7 @@ function artFolder(dir: string): ArtStore {
 
 /**
  * Telegram as a music source in the desktop app (the phone app's Telegram.kt): the shared
- * service (@opentune/shared/telegram/service) with TDLib in the main process, its files under
+ * service (@melodix/shared/telegram/service) with TDLib in the main process, its files under
  * userData/telegram, and songs streamed to the page over the neptune-tg: scheme as they download.
  * Read-only: see READ_ONLY_METHODS (tdjson.ts) for everything ever asked of Telegram.
  */

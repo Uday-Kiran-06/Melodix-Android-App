@@ -23,7 +23,7 @@ import { deviceForm, savedName } from './deviceName';
  * group and messages as the Android app's Connect.
  */
 
-const STORE_KEY = 'opentune:connect';
+const STORE_KEY = 'melodix:connect';
 const MAX_FORMER = 3;
 const SOURCE = { title: 'From your devices', type: 'queue' as const };
 

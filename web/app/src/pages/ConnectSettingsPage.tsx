@@ -60,7 +60,7 @@ export default function ConnectSettingsPage() {
     if (!join && !invite) return;
     navigate('/settings/devices', { replace: true });
     if (join) void joinGroup(join);
-    else knock(`opentune://connect/invite#${invite}`);
+    else knock(`melodix://connect/invite#${invite}`);
   }, [params, navigate]);
 
   // Every visit to this page has a group to show: made here if this is the first device.
@@ -79,7 +79,7 @@ export default function ConnectSettingsPage() {
   const qr = useMemo(() => (code ? renderSVG(code, { ecc: 'M', border: 0, pixelSize: 4, blackColor: '#000', whiteColor: '#fff' }) : null), [code]);
 
   const add = () => {
-    if (/[#?&]invite=|^opentune:\/\/connect\/invite#/.test(paste.trim())) {
+    if (/[#?&]invite=|^melodix:\/\/connect\/invite#/.test(paste.trim())) {
       setPaste('');
       return knock(paste.trim());
     }
@@ -139,7 +139,7 @@ export default function ConnectSettingsPage() {
         <h3 className={settingsUi.sectionHeader}>Or paste a link from your phone</h3>
         <section className={`${settingsUi.group} p-4`}>
           <div className="flex gap-2">
-            <input className={field} aria-label="Link from your phone" value={paste} placeholder="https://justshivv.github.io/Opentune/player/#/settings/devices?join=…" onChange={(e) => setPaste(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} />
+            <input className={field} aria-label="Link from your phone" value={paste} placeholder="https://justshivv.github.io/Melodix/player/#/settings/devices?join=…" onChange={(e) => setPaste(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} />
             <button className={primary} onClick={add} disabled={!paste.trim()}>Add</button>
           </div>
           {knocking && <p className="mt-2 type-callout text-secondary">Waiting for your other device to let this one in…</p>}
@@ -149,7 +149,7 @@ export default function ConnectSettingsPage() {
         <section className={`${settingsUi.group} mt-5`}>
           <Toggle
             label="Sync through my YouTube account"
-            detail="Devices signed in to the same account join by themselves. Keeps a private, empty playlist named OpenTune Connect in your library."
+            detail="Devices signed in to the same account join by themselves. Keeps a private, empty playlist named Melodix Connect in your library."
             checked={saved.accountSync === true}
             onChange={setAccountSync}
           />

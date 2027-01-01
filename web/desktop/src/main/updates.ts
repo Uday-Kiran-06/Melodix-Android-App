@@ -2,7 +2,7 @@ import { createHash, createPublicKey, verify } from 'node:crypto';
 import { createWriteStream, mkdirSync, rmSync } from 'node:fs';
 import { rename } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { DesktopUpdateState } from '@opentune/shared/bridge';
+import type { DesktopUpdateState } from '@melodix/shared/bridge';
 
 /**
  * NepTune's own updates (docs/desktop-updates.md). It reads the newest GitHub release, and
@@ -23,8 +23,8 @@ export function builtInKey(): string {
   return typeof __UPDATE_PUBLIC_KEY__ === 'string' ? __UPDATE_PUBLIC_KEY__ : '';
 }
 
-export const LATEST_RELEASE = 'https://api.github.com/repos/justshivv/Opentune/releases/latest';
-export const RELEASES_PAGE = 'https://github.com/justshivv/Opentune/releases/latest';
+export const LATEST_RELEASE = 'https://api.github.com/repos/justshivv/Melodix/releases/latest';
+export const RELEASES_PAGE = 'https://github.com/justshivv/Melodix/releases/latest';
 
 const AUTO_FIRST_MS = 15_000;
 const AUTO_EVERY_MS = 6 * 60 * 60 * 1000;

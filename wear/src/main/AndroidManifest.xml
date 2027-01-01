@@ -36,12 +36,12 @@
 
         <!-- The package installer's answers while an update installs. -->
         <receiver
-            android:name="com.opentune.data.Updater$StatusReceiver"
+            android:name="com.melodix.data.Updater$StatusReceiver"
             android:exported="false" />
 
         <!-- The same player service as the phone app. -->
         <service
-            android:name="com.opentune.playback.PlaybackService"
+            android:name="com.melodix.playback.PlaybackService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="true">
             <intent-filter>
@@ -84,7 +84,7 @@
         </service>
 
         <provider
-            android:name="com.opentune.playback.ArtworkProvider"
+            android:name="com.melodix.playback.ArtworkProvider"
             android:authorities="${applicationId}.artwork"
             android:exported="false"
             android:grantUriPermissions="true" />

@@ -6,8 +6,8 @@ shows up in a TV's apps row. Both run on the same shared code (`core/`), so
 YouTube Music, lyrics, the library, history and the player service behave the same.
 
 Install `NepTune-TV-<version>.apk` from the
-[releases](https://github.com/justshivv/Opentune/releases) page, then open
-NepTune from the TV's apps row. The package is `com.opentune.tv`, so it installs
+[releases](https://github.com/justshivv/Melodix/releases) page, then open
+NepTune from the TV's apps row. The package is `com.melodix.tv`, so it installs
 beside the phone app on the same device without replacing it.
 
 ## What's in it

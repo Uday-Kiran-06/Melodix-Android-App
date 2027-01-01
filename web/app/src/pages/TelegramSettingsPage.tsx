@@ -1,4 +1,4 @@
-import type { TelegramChat, TelegramChatKind, TelegramInfo, TelegramSource } from '@opentune/shared/bridge';
+import type { TelegramChat, TelegramChatKind, TelegramInfo, TelegramSource } from '@melodix/shared/bridge';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { renderSVG } from 'uqr';
 import { PageHeader } from '@/components/PageHeader';
@@ -24,7 +24,7 @@ import { settingsUi } from './settingsStyles';
  * online. In the browser, Telegram's library (TDLib) is downloaded only once the keys are in.
  */
 
-/** As the service checks them (@opentune/shared/telegram/auth validId, validHash). */
+/** As the service checks them (@melodix/shared/telegram/auth validId, validHash). */
 const validId = (text: string) => /^\d{1,10}$/.test(text.trim()) && Number(text.trim()) > 0 && Number(text.trim()) <= 2_147_483_647;
 const validHash = (text: string) => /^[0-9a-f]{32}$/i.test(text.trim());
 

@@ -1,5 +1,5 @@
-import type { TdTransport } from '@opentune/shared/telegram/client';
-import { assertReadOnly, typeOf, type TdObject } from '@opentune/shared/telegram/tdjson';
+import type { TdTransport } from '@melodix/shared/telegram/client';
+import { assertReadOnly, typeOf, type TdObject } from '@melodix/shared/telegram/tdjson';
 import type { TdwebManifest } from '../manifest';
 
 export type { TdwebManifest };

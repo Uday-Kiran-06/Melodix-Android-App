@@ -1,5 +1,5 @@
 {
-  "name": "@opentune/desktop",
+  "name": "@melodix/desktop",
   "productName": "NepTune",
   "description": "NepTune for Windows, macOS and Linux: the web player in its own window, with the extension's work done by the app itself.",
   "version": "1.1.0",
@@ -8,7 +8,7 @@
   "main": "dist/main/index.cjs",
   "author": "NepTune",
   "license": "GPL-3.0-only",
-  "homepage": "https://github.com/justshivv/Opentune",
+  "homepage": "https://github.com/justshivv/Melodix",
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "node scripts/build.mjs && electron .",
@@ -23,7 +23,7 @@
     "tdl": "8.1.0"
   },
   "devDependencies": {
-    "@opentune/shared": "workspace:*",
+    "@melodix/shared": "workspace:*",
     "@types/node": "^22.0.0",
     "electron": "45.4.1",
     "electron-builder": "26.18.1",
@@ -32,7 +32,7 @@
     "vite": "^8.3.4"
   },
   "build": {
-    "appId": "com.opentune.neptune",
+    "appId": "com.melodix.neptune",
     "productName": "NepTune",
     "copyright": "NepTune contributors, GPL-3.0",
     "directories": {

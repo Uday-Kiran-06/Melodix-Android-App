@@ -11,9 +11,9 @@ from pathlib import Path
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 VERSION = sys.argv[2] if len(sys.argv) > 2 else "unknown"
-LAYOUT = (ROOT / "app/src/main/java/com/opentune/ui/settings/SettingsLayout.kt").read_text()
-SCREEN = (ROOT / "app/src/main/java/com/opentune/ui/settings/SettingsScreen.kt").read_text()
-SETTINGS = (ROOT / "core/src/main/java/com/opentune/data/settings/AppSettings.kt").read_text()
+LAYOUT = (ROOT / "app/src/main/java/com/melodix/ui/settings/SettingsLayout.kt").read_text()
+SCREEN = (ROOT / "app/src/main/java/com/melodix/ui/settings/SettingsScreen.kt").read_text()
+SETTINGS = (ROOT / "core/src/main/java/com/melodix/data/settings/AppSettings.kt").read_text()
 
 # Choice settings whose options are an enum in AppSettings.kt.
 CHOICE_ENUM = {

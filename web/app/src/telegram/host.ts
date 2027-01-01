@@ -1,4 +1,4 @@
-import type { TelegramInfo } from '@opentune/shared/bridge';
+import type { TelegramInfo } from '@melodix/shared/bridge';
 import { create } from 'zustand';
 import { NEPTUNE_DB, SEALED_PREFIX, SECRETS_STORE } from './names';
 

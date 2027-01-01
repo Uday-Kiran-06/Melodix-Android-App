@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { join } from 'node:path';
-import type { DiscordNowPlaying, DiscordPresenceOptions, DiscordState } from '@opentune/shared/bridge';
+import type { DiscordNowPlaying, DiscordPresenceOptions, DiscordState } from '@melodix/shared/bridge';
 import { JsonStore } from './store.ts';
 
 /**
@@ -25,10 +25,10 @@ const OP_HANDSHAKE = 0;
 const OP_FRAME = 1;
 const OP_CLOSE = 2;
 const RETRY_MS = 15_000;
-const SITE = 'https://justshivv.github.io/Opentune/';
+const SITE = 'https://justshivv.github.io/Melodix/';
 const APP_NAME = 'NepTune';
 /** The app's mark, as the phone's card carries it. */
-export const LOGO_URL = 'https://raw.githubusercontent.com/justshivv/Opentune/main/site/icon-512.png';
+export const LOGO_URL = 'https://raw.githubusercontent.com/justshivv/Melodix/main/site/icon-512.png';
 
 export const BUILD_APP_ID: string = typeof __DISCORD_APP_ID__ === 'string' && APP_ID.test(__DISCORD_APP_ID__) ? __DISCORD_APP_ID__ : '';
 

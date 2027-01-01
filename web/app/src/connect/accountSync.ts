@@ -13,25 +13,25 @@ import { ConnectInvite } from './invite';
  * replaces the secret.
  */
 export const TITLE = CONNECT_PLAYLIST_TITLE;
-const PREFIX = 'opentune-connect:v2:';
+const PREFIX = 'melodix-connect:v2:';
 /** The invite's bytes, and after a colon which of the account's invites it is (none: the first). */
-const INVITE = /opentune-connect:v2:([A-Za-z0-9_-]{43})(?::([0-9]{1,6}))?/;
-const SECRET = /opentune-connect:v1:([A-Za-z0-9_-]{43})/;
+const INVITE = /melodix-connect:v2:([A-Za-z0-9_-]{43})(?::([0-9]{1,6}))?/;
+const SECRET = /melodix-connect:v1:([A-Za-z0-9_-]{43})/;
 /**
  * Groups left because their secret got out (their tags, which say nothing of the secret): their devices that
  * come back follow without telling anyone under them, and don't change them again. Older versions read only
  * the lines above, and ignore this one. As ConnectAccountSync.kt.
  */
-const LEFT_PREFIX = 'opentune-connect:left:';
-const LEFT = /opentune-connect:left:([0-9a-f]{32}(?:,[0-9a-f]{32}){0,7})/;
+const LEFT_PREFIX = 'melodix-connect:left:';
+const LEFT = /melodix-connect:left:([0-9a-f]{32}(?:,[0-9a-f]{32}){0,7})/;
 const TAG = /^[0-9a-f]{32}$/;
 /**
  * The tag of the group whose invite it is, on a line of its own (older versions read only the invite's line):
  * a device that knows that group was left doesn't knock there, and a device of a group left behind can't lead
  * the others back into it through the account.
  */
-const GROUP_PREFIX = 'opentune-connect:group:';
-const GROUP = /opentune-connect:group:([0-9a-f]{32})/;
+const GROUP_PREFIX = 'melodix-connect:group:';
+const GROUP = /melodix-connect:group:([0-9a-f]{32})/;
 /** How many left groups the account names (the newest). */
 export const MAX_LEFT = 8;
 

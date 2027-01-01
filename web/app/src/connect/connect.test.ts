@@ -798,10 +798,10 @@ describe('the group kept in the YouTube account', () => {
     expect(text).not.toContain(g.encoded);
     expect(keptIn(JSON.stringify({ header: { description: { runs: [{ text }] } } }))).toEqual({ invite: (await ConnectInvite.forAccount(g)).bare, epoch: 0, left: [], group: g.tag });
     // A secret kept from before invites is still read.
-    expect(keptIn(`opentune-connect:v1:${g.encoded}`)).toEqual({ secret: g.encoded });
+    expect(keptIn(`melodix-connect:v1:${g.encoded}`)).toEqual({ secret: g.encoded });
     expect(keptIn('{"header":{"description":"just a playlist"}}')).toBeNull();
     const item = (title: string, id: string) => ({ musicTwoRowItemRenderer: { title: { runs: [{ text: title, navigationEndpoint: { browseEndpoint: { browseId: id } } }] } } });
-    expect(pick({ contents: [item('OpenTune Connect fans', 'VLPL9'), item('OpenTune Connect', 'VLPL123')] })).toBe('VLPL123');
+    expect(pick({ contents: [item('Melodix Connect fans', 'VLPL9'), item('Melodix Connect', 'VLPL123')] })).toBe('VLPL123');
     expect(pick({ contents: [item('Liked Music', 'VLLM')] })).toBeNull();
   });
 
@@ -810,7 +810,7 @@ describe('the group kept in the YouTube account', () => {
     const item = (title: string, id: string) => ({ musicTwoRowItemRenderer: { title: { runs: [{ text: title, navigationEndpoint: { browseEndpoint: { browseId: id } } }] } } });
     expect(pick({ contents: [item('NepTune Connect', 'VLPL456')] })).toBe('VLPL456');
     // The web player still makes it under the name released phone apps look for.
-    expect(TITLE).toBe('OpenTune Connect');
+    expect(TITLE).toBe('Melodix Connect');
   });
 });
 

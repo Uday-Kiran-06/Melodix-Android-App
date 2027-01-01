@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { TelegramSession, type KeySafe } from '@opentune/shared/telegram/session';
-import { TgError, type TelegramClient, type TgUpdate } from '@opentune/shared/telegram/types';
+import { TelegramSession, type KeySafe } from '@melodix/shared/telegram/session';
+import { TgError, type TelegramClient, type TgUpdate } from '@melodix/shared/telegram/types';
 
 /** A TDLib that takes the parameters, then refuses the keys when sign-in starts, as Telegram does. */
 function refusingClient() {

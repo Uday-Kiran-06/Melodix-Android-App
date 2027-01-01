@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import type { DesktopUpdateState } from '@opentune/shared/bridge';
+import type { DesktopUpdateState } from '@melodix/shared/bridge';
 import { isNewer, LATEST_RELEASE, parseSums, pickAsset, signatureHolds, Updater, type Host, type InstallKind, type ReleaseAsset } from './updates.ts';
 
 const keys = generateKeyPairSync('ed25519');
@@ -97,7 +97,7 @@ function setUp(f: Fixture = {}) {
   if (f.signWith !== null) files.set(`${sumsName}.sig`, bytes(signed(sums, f.signWith ?? keys.privateKey)));
   const release = {
     tag_name: tag,
-    html_url: `https://github.com/justshivv/Opentune/releases/tag/${tag}`,
+    html_url: `https://github.com/justshivv/Melodix/releases/tag/${tag}`,
     assets: [...files].map(([n, b]) => ({ name: n, browser_download_url: `https://github.com/dl/${n}`, size: b.length })),
   };
   const fetched: string[] = [];

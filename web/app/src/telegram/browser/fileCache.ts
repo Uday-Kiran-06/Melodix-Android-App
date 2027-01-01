@@ -1,7 +1,7 @@
-import type { TelegramCacheSettings } from '@opentune/shared/bridge';
-import { MB, storageRequest, type InUse, type TelegramCacheLike } from '@opentune/shared/telegram/cache';
-import type { TelegramStore } from '@opentune/shared/telegram/store';
-import type { TgStorageRequest } from '@opentune/shared/telegram/types';
+import type { TelegramCacheSettings } from '@melodix/shared/bridge';
+import { MB, storageRequest, type InUse, type TelegramCacheLike } from '@melodix/shared/telegram/cache';
+import type { TelegramStore } from '@melodix/shared/telegram/store';
+import type { TgStorageRequest } from '@melodix/shared/telegram/types';
 import { requestToPromise } from './idb';
 
 /**

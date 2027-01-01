@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { LocalApiState } from '@opentune/shared/bridge';
+import type { LocalApiState } from '@melodix/shared/bridge';
 import type { JsonStore } from './store.ts';
 
 /**

@@ -1,4 +1,4 @@
-import type { TelegramSong } from '@opentune/shared/bridge';
+import type { TelegramSong } from '@melodix/shared/bridge';
 import { browserTelegramMedia } from '@/telegram/host';
 import { isDesktop } from './desktop';
 

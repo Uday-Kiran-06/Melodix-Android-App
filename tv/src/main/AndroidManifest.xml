@@ -21,7 +21,7 @@
         android:banner="@drawable/tv_banner"
         android:allowBackup="false"
         android:supportsRtl="true"
-        android:theme="@style/Theme.OpenTuneTv"
+        android:theme="@style/Theme.MelodixTv"
         android:networkSecurityConfig="@xml/network_security_config">
 
         <activity
@@ -43,7 +43,7 @@
 
         <!-- The same player service as the phone app. -->
         <service
-            android:name="com.opentune.playback.PlaybackService"
+            android:name="com.melodix.playback.PlaybackService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="true">
             <intent-filter>
@@ -54,7 +54,7 @@
         </service>
 
         <provider
-            android:name="com.opentune.playback.ArtworkProvider"
+            android:name="com.melodix.playback.ArtworkProvider"
             android:authorities="${applicationId}.artwork"
             android:exported="false"
             android:grantUriPermissions="true" />

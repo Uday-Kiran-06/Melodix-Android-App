@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { TdlTelegramClient, type TdTransport } from '@opentune/shared/telegram/client';
+import { TdlTelegramClient, type TdTransport } from '@melodix/shared/telegram/client';
 import { tdFile } from './fixtures.test-util.ts';
-import { assertReadOnly, EXECUTE_METHODS, ForbiddenTdlibCall, READ_ONLY_METHODS, td, typeOf, type TdObject } from '@opentune/shared/telegram/tdjson';
+import { assertReadOnly, EXECUTE_METHODS, ForbiddenTdlibCall, READ_ONLY_METHODS, td, typeOf, type TdObject } from '@melodix/shared/telegram/tdjson';
 
 /**
  * The Telegram client is read-only, as on the phone: it never sends, edits, forwards or deletes

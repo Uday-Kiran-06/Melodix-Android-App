@@ -1,6 +1,6 @@
 <resources>
     <!-- The framework has no DayNight Material theme; values-night swaps the parent. -->
-    <style name="Theme.OpenTune" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Melodix" parent="android:Theme.Material.NoActionBar">
         <!-- The opening field, so no frame before Compose is ever a white flash. -->
         <item name="android:windowBackground">@color/opening_field</item>
         <item name="android:windowLightStatusBar">false</item>
@@ -15,7 +15,7 @@
          itself. Each launcher alias carries its icon's starting theme (see the
          manifest), so the splash mark is the icon the person picked, never a
          fixed one. -->
-    <style name="Theme.OpenTune.Starting" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Melodix.Starting" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/opening_field</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
@@ -24,7 +24,7 @@
         <item name="android:windowSplashScreenAnimationDuration">0</item>
 
     </style>
-    <style name="Theme.OpenTune.Starting.Classic" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Melodix.Starting.Classic" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/opening_field</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
@@ -33,7 +33,7 @@
         <item name="android:windowSplashScreenAnimationDuration">0</item>
 
     </style>
-    <style name="Theme.OpenTune.Starting.Midnight" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Melodix.Starting.Midnight" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/opening_field</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
@@ -42,7 +42,7 @@
         <item name="android:windowSplashScreenAnimationDuration">0</item>
 
     </style>
-    <style name="Theme.OpenTune.Starting.Pearl" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Melodix.Starting.Pearl" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/opening_field</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
@@ -51,7 +51,7 @@
         <item name="android:windowSplashScreenAnimationDuration">0</item>
 
     </style>
-    <style name="Theme.OpenTune.Starting.Rose" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Melodix.Starting.Rose" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/opening_field</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
@@ -60,7 +60,7 @@
         <item name="android:windowSplashScreenAnimationDuration">0</item>
 
     </style>
-    <style name="Theme.OpenTune.Starting.Ocean" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Melodix.Starting.Ocean" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/opening_field</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
@@ -69,7 +69,7 @@
         <item name="android:windowSplashScreenAnimationDuration">0</item>
 
     </style>
-    <style name="Theme.OpenTune.Starting.Aurora" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Melodix.Starting.Aurora" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/opening_field</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
@@ -78,7 +78,7 @@
         <item name="android:windowSplashScreenAnimationDuration">0</item>
 
     </style>
-    <style name="Theme.OpenTune.Starting.Gold" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Melodix.Starting.Gold" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/opening_field</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
@@ -87,7 +87,7 @@
         <item name="android:windowSplashScreenAnimationDuration">0</item>
 
     </style>
-    <style name="Theme.OpenTune.Starting.Neon" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Melodix.Starting.Neon" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/opening_field</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>

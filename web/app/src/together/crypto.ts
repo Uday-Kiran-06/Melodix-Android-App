@@ -66,7 +66,7 @@ export class RoomCode {
   }
   /** The website's invite page, which opens the room in the app or here. */
   get link(): string {
-    return `https://justshivv.github.io/Opentune/together/#code=${this.raw}`;
+    return `https://justshivv.github.io/Melodix/together/#code=${this.raw}`;
   }
 
   seal(plain: string) {
@@ -78,10 +78,10 @@ export class RoomCode {
 
   /** Derives the tag and the lobby key: PBKDF2, stretched so the code can't be guessed quickly from the tag. */
   static async of(raw: string): Promise<RoomCode> {
-    const tag = toHex(await sha256(`opentune/together/tag/${raw}`)).slice(0, 32);
+    const tag = toHex(await sha256(`melodix/together/tag/${raw}`)).slice(0, 32);
     const base = await crypto.subtle.importKey('raw', enc.encode(raw), 'PBKDF2', false, ['deriveBits']);
     const bits = await crypto.subtle.deriveBits(
-      { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('opentune/together/key'), iterations: ITERATIONS },
+      { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('melodix/together/key'), iterations: ITERATIONS },
       base,
       256,
     );
@@ -97,7 +97,7 @@ export class RoomCode {
   static parse(text: string | null | undefined): string | null {
     if (!text) return null;
     let value = text.trim();
-    const link = value.match(/^(?:https:\/\/justshivv\.github\.io\/Opentune\/together\/?#code=|opentune:\/\/together\/)([A-Za-z0-9-]+)/i);
+    const link = value.match(/^(?:https:\/\/justshivv\.github\.io\/Melodix\/together\/?#code=|melodix:\/\/together\/)([A-Za-z0-9-]+)/i);
     if (link) value = link[1]!;
     else if (/^[a-z]+:\/\//i.test(value)) return null;
     if (!/^[A-Za-z0-9\s-]+$/.test(value)) return null;
@@ -227,7 +227,7 @@ export class RoomKey {
 
 /** SHA-256 over the label and ECDH's secret: a host from before ML-KEM. */
 async function admitKey(shared: Uint8Array): Promise<CryptoKey> {
-  const label = enc.encode('opentune/together/admit');
+  const label = enc.encode('melodix/together/admit');
   const all = new Uint8Array(label.length + shared.length);
   all.set(label);
   all.set(shared, label.length);
@@ -241,7 +241,7 @@ async function admitKey(shared: Uint8Array): Promise<CryptoKey> {
  * guest's public keys, the guest's ML-KEM key and the ciphertext (RoomKey.admitKey on the phone).
  */
 async function admitKeyV2(shared: Uint8Array, kem: Uint8Array, host: Uint8Array, guest: Uint8Array, kemPublic: Uint8Array, cipherText: Uint8Array): Promise<CryptoKey> {
-  const label = enc.encode('opentune/together/admit/v2');
+  const label = enc.encode('melodix/together/admit/v2');
   const [km, kc] = [await sha256(kemPublic), await sha256(cipherText)];
   const info = new Uint8Array(label.length + 64 + 64);
   info.set(label);

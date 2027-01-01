@@ -1,6 +1,6 @@
-import { TdlTelegramClient } from '@opentune/shared/telegram/client';
-import { request } from '@opentune/shared/telegram/tdjson';
-import { TgError } from '@opentune/shared/telegram/types';
+import { TdlTelegramClient } from '@melodix/shared/telegram/client';
+import { request } from '@melodix/shared/telegram/tdjson';
+import { TgError } from '@melodix/shared/telegram/types';
 
 /**
  * The shared TDLib client (every request checked by assertReadOnly) as tdweb answers it: in the

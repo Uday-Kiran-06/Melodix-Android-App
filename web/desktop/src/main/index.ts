@@ -19,7 +19,7 @@ import {
   type IpcMainInvokeEvent,
   type Session,
 } from 'electron';
-import { isBridgeRequest, errorResponse, type BridgeEvent } from '@opentune/shared/bridge';
+import { isBridgeRequest, errorResponse, type BridgeEvent } from '@melodix/shared/bridge';
 import { DesktopBridge } from './bridge.ts';
 import { DiscordPresence } from './discord.ts';
 import { NO_GRANTS, type GrantState } from './grants.ts';
@@ -32,7 +32,7 @@ import { chromeAgent, useSystemProxy } from './proxy.ts';
 import { SpotifySession } from './spotify.ts';
 import { JsonStore } from './store.ts';
 import { linuxPasswordStore } from './keyring.ts';
-import { TdlTelegramClient } from '@opentune/shared/telegram/client';
+import { TdlTelegramClient } from '@melodix/shared/telegram/client';
 import { tdlibHost, tdlibProblem } from './telegram/native.ts';
 import { STREAM_SCHEME } from './telegram/stream.ts';
 import { Telegram } from './telegram/telegram.ts';

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Installs the OpenTune lossless add-on on an Ubuntu server, behind Caddy
+# Installs the Melodix lossless add-on on an Ubuntu server, behind Caddy
 # for HTTPS, as a systemd service. Run it from the unpacked folder:
 #   sudo bash install.sh
 # Running it again updates the code and keeps the settings and sign-ins.
 set -euo pipefail
 
-DOMAIN="${DOMAIN:-addon-opentune.rethinknow.in}"
-APP_DIR=/opt/opentune-addon
-DATA_DIR=/var/lib/opentune-addon
-ENV_FILE=/etc/opentune-addon.env
-SERVICE=opentune-addon
+DOMAIN="${DOMAIN:-addon-melodix.rethinknow.in}"
+APP_DIR=/opt/melodix-addon
+DATA_DIR=/var/lib/melodix-addon
+ENV_FILE=/etc/melodix-addon.env
+SERVICE=melodix-addon
 PORT=8787
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -52,7 +52,7 @@ if ! command -v caddy >/dev/null 2>&1; then
 fi
 
 echo "==> App"
-id -u opentune >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin opentune
+id -u melodix >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin melodix
 mkdir -p "$APP_DIR" "$DATA_DIR"
 install -m 0644 "$HERE"/server.mjs "$HERE"/worker.mjs "$HERE"/cache.mjs "$HERE"/pool.mjs "$HERE"/auth.mjs "$HERE"/security.mjs "$HERE"/attestation.mjs "$APP_DIR"/
 if [ -f "$HERE/ADDON_ONLY" ]; then
@@ -66,10 +66,10 @@ if [ -d "$HERE/usage-api" ]; then
   cp -R "$HERE/usage-api/." "$APP_DIR/usage-api/"
 fi
 printf '{ "type": "module", "private": true }\n' > "$APP_DIR/package.json"
-chown -R opentune:opentune "$DATA_DIR"
+chown -R melodix:melodix "$DATA_DIR"
 
 if [ ! -f "$ENV_FILE" ]; then
-  install -m 0640 -g opentune "$HERE/opentune-addon.env" "$ENV_FILE"
+  install -m 0640 -g melodix "$HERE/melodix-addon.env" "$ENV_FILE"
   sed -i "s/^PUBLIC_HOST=.*/PUBLIC_HOST=$DOMAIN/" "$ENV_FILE"
   echo "Settings written to $ENV_FILE"
 else
@@ -84,13 +84,13 @@ elif [ -d "$HERE/usage-api" ] && ! grep -q '^USAGE_ENABLED=' "$ENV_FILE"; then p
 
 cat > /etc/systemd/system/$SERVICE.service <<UNIT
 [Unit]
-Description=OpenTune lossless add-on
+Description=Melodix lossless add-on
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=opentune
-Group=opentune
+User=melodix
+Group=melodix
 WorkingDirectory=$APP_DIR
 EnvironmentFile=$ENV_FILE
 Environment=HOST=127.0.0.1
@@ -115,12 +115,12 @@ systemctl restart $SERVICE
 
 echo "==> HTTPS for $DOMAIN"
 mkdir -p /etc/caddy/sites
-cat > /etc/caddy/sites/opentune-addon.caddy <<SITE
+cat > /etc/caddy/sites/melodix-addon.caddy <<SITE
 $DOMAIN {
 	encode gzip
 	reverse_proxy 127.0.0.1:$PORT
 	log {
-		output file /var/log/caddy/opentune-addon.log {
+		output file /var/log/caddy/melodix-addon.log {
 			roll_size 10MiB
 			roll_keep 3
 		}

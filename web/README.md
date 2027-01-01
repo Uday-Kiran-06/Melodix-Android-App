@@ -2,9 +2,9 @@
 
 This extends an existing GPL-3.0 React player and WXT browser extension, named with its commit in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). It reuses that implementation rather than rebuilding the web app. Upstream design/research notes are preserved under `docs/` with their original attribution.
 
-NepTune changes include branding, GitHub/Discord community links, URL audio add-ons, measured direct-FLAC validation, background quality upgrades, a separate extension identity, and GitHub Pages routing under `/Opentune/player/`. Chrome and Firefox extensions use the same protocol. Google/Spotify session cookies remain inside the extension; the player receives metadata and request results.
+NepTune changes include branding, GitHub/Discord community links, URL audio add-ons, measured direct-FLAC validation, background quality upgrades, a separate extension identity, and GitHub Pages routing under `/Melodix/player/`. Chrome and Firefox extensions use the same protocol. Google/Spotify session cookies remain inside the extension; the player receives metadata and request results.
 
-NepTune was called OpenTune. Names a person sees say NepTune; names that existing installs, links and the other apps depend on keep the old spelling: the `@opentune/*` package names, `opentune:*` storage keys, the `opentune://` links, the `/Opentune/player/` path and repository URLs, `OPENTUNE_*` variables, the extension's id and download file names, and the "OpenTune Connect" playlist the phone app looks for.
+NepTune was called Melodix. Names a person sees say NepTune; names that existing installs, links and the other apps depend on keep the old spelling: the `@melodix/*` package names, `melodix:*` storage keys, the `melodix://` links, the `/Melodix/player/` path and repository URLs, `MELODIX_*` variables, the extension's id and download file names, and the "Melodix Connect" playlist the phone app looks for.
 
 ## Build
 
@@ -15,13 +15,13 @@ cd web
 pnpm install --frozen-lockfile
 pnpm typecheck
 pnpm test
-pnpm --filter @opentune/extension icons
+pnpm --filter @melodix/extension icons
 pnpm build:site
 ```
 
-The test command downloads checksum-verified JSON fixtures from the pinned upstream commit if absent. There are no production API calls during those tests. `app/dist/` contains the site and packaged extensions under `downloads/`. The preview workflow uploads it as an artifact. GitHub Pages builds and publishes it at https://justshivv.github.io/Opentune/player/ on updates to main.
+The test command downloads checksum-verified JSON fixtures from the pinned upstream commit if absent. There are no production API calls during those tests. `app/dist/` contains the site and packaged extensions under `downloads/`. The preview workflow uploads it as an artifact. GitHub Pages builds and publishes it at https://justshivv.github.io/Melodix/player/ on updates to main.
 
-For development run `pnpm dev` and `pnpm dev:ext`. The app uses a hash router so refreshing a nested route works on GitHub Pages. The production base is `/Opentune/player/`; set `OPENTUNE_WEB_BASE=/` for another root deployment and adjust extension allowed origins/paths deliberately.
+For development run `pnpm dev` and `pnpm dev:ext`. The app uses a hash router so refreshing a nested route works on GitHub Pages. The production base is `/Melodix/player/`; set `MELODIX_WEB_BASE=/` for another root deployment and adjust extension allowed origins/paths deliberately.
 
 ## Audio add-ons
 

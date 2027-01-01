@@ -1,4 +1,4 @@
-import { ForbiddenTdlibCall, READ_ONLY_METHODS, type TdObject } from '@opentune/shared/telegram/tdjson';
+import { ForbiddenTdlibCall, READ_ONLY_METHODS, type TdObject } from '@melodix/shared/telegram/tdjson';
 import { describe, expect, it } from 'vitest';
 import { BrowserTelegramClient } from './client';
 import { createTdwebTransport, tdwebDatabases, withWorkerBase, type TdwebOptions } from './tdweb';
@@ -105,9 +105,9 @@ describe('withWorkerBase', () => {
           this.worker = new Worker('abc.worker.js');
         }
       }
-      const Rebased = withWorkerBase(Tdweb as never, 'https://example.github.io/Opentune/player/tdlib/');
+      const Rebased = withWorkerBase(Tdweb as never, 'https://example.github.io/Melodix/player/tdlib/');
       new Rebased({} as TdwebOptions);
-      expect(urls).toEqual(['https://example.github.io/Opentune/player/tdlib/abc.worker.js']);
+      expect(urls).toEqual(['https://example.github.io/Melodix/player/tdlib/abc.worker.js']);
       expect(globalThis.Worker).toBe(Native);
     } finally {
       globalThis.Worker = saved;

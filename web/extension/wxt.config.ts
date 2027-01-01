@@ -3,8 +3,8 @@ import { defineConfig } from 'wxt';
 import { LYRIC_ORIGINS, patternOf } from './lib/lyricHosts';
 import { matchPatternsFor, SITE_ORIGINS } from './site.config';
 
-/** OPENTUNE_STORE_BUILD=1 for a Chrome Web Store upload. */
-const STORE_BUILD = process.env.OPENTUNE_STORE_BUILD === '1';
+/** MELODIX_STORE_BUILD=1 for a Chrome Web Store upload. */
+const STORE_BUILD = process.env.MELODIX_STORE_BUILD === '1';
 
 /**
  * Discord presence is user-token automation (prompt §7.3), so it is a build
@@ -34,7 +34,7 @@ export default defineConfig({
     description: DISCORD_PRESENCE
       ? 'Connects the NepTune web player to YouTube Music, Spotify, lyric sources and Discord.'
       : 'Connects the NepTune web player to YouTube Music, Spotify and lyric sources.',
-    homepage_url: 'https://justshivv.github.io/Opentune/player/',
+    homepage_url: 'https://justshivv.github.io/Melodix/player/',
     action: { default_title: 'NepTune' },
     // Extension pages run only their own scripts, embed nothing and can't be framed.
     content_security_policy: {
@@ -68,7 +68,7 @@ export default defineConfig({
       ? {
           browser_specific_settings: {
             gecko: {
-              id: 'web-extension@opentune.app',
+              id: 'web-extension@melodix.app',
               strict_min_version: '128.0',
               data_collection_permissions: { required: ['none'] },
             },

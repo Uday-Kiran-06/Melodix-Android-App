@@ -18,8 +18,8 @@ export const SHARE_KIND = 21422;
 /** How long a code is good for, as a TV's. */
 export const SHARE_TTL_MS = 120_000;
 
-const INFO = 'OpenTune share v1';
-const INFO_MIXED = 'OpenTune share v2';
+const INFO = 'Melodix share v1';
+const INFO_MIXED = 'Melodix share v2';
 const enc = new TextEncoder();
 
 export function toBase64Url(bytes: Uint8Array): string {
@@ -35,12 +35,12 @@ export function fromBase64Url(text: string): Uint8Array {
 }
 
 /**
- * The code the phone scans: `opentune://pair/web?k=secret#base64url("w1|expires|publicKey|take")`.
+ * The code the phone scans: `melodix://pair/web?k=secret#base64url("w1|expires|publicKey|take")`.
  * [secret] in the query, where a phone that predates it doesn't look.
  */
 export function shareLink(publicKey: string, expires: number, take: readonly string[], secret?: string): string {
   const query = secret ? `?k=${secret}` : '';
-  return `opentune://pair/web${query}#${toBase64Url(enc.encode(`w1|${expires}|${publicKey}|${take.join(',')}`))}`;
+  return `melodix://pair/web${query}#${toBase64Url(enc.encode(`w1|${expires}|${publicKey}|${take.join(',')}`))}`;
 }
 
 /** 32 fresh random bytes for a code to carry, base64url (see [shareKey]). */
@@ -50,7 +50,7 @@ export function shareSecret(): string {
 
 /** What the relays index the exchange by; a hash, so it says nothing about the key. */
 export async function shareTag(publicKey: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`opentune/share/${publicKey}`)));
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`melodix/share/${publicKey}`)));
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
 
@@ -87,7 +87,7 @@ export async function shareKey(
   );
 }
 
-/** nonce (12) || ciphertext and tag, with "OpenTune share v1/<purpose>" as associated data. */
+/** nonce (12) || ciphertext and tag, with "Melodix share v1/<purpose>" as associated data. */
 export async function shareSeal(key: CryptoKey, plain: Uint8Array, purpose: string): Promise<Uint8Array> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const sealed = new Uint8Array(

@@ -1,6 +1,6 @@
-import { imageType } from '@opentune/shared/telegram/range';
-import type { ArtStore } from '@opentune/shared/telegram/service';
-import type { LibraryStorage, TgTrack } from '@opentune/shared/telegram/store';
+import { imageType } from '@melodix/shared/telegram/range';
+import type { ArtStore } from '@melodix/shared/telegram/service';
+import type { LibraryStorage, TgTrack } from '@melodix/shared/telegram/store';
 import { ART, KeyValue, LIBRARY } from './idb';
 
 /**

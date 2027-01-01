@@ -1,4 +1,4 @@
-import { fromBase64Url, toBase64Url } from '@opentune/shared/share';
+import { fromBase64Url, toBase64Url } from '@melodix/shared/share';
 import { describe, expect, it } from 'vitest';
 import { AdmitKem, newPrivateKey, publicKeyOf } from '@/together/crypto';
 import { signedEvent, type NostrEvent } from '@/together/nostr';
@@ -68,7 +68,7 @@ const pubOf = (key: Uint8Array) => publicKeyOf(key);
 
 describe('invites, as the app makes them', () => {
   it('opens the offer and the answer the app made, with the same code', async () => {
-    const invite = (await ConnectInvite.fromText(`opentune://connect/invite#${VECTOR.invite}`))!;
+    const invite = (await ConnectInvite.fromText(`melodix://connect/invite#${VECTOR.invite}`))!;
     const group = (await ConnectGroup.fromText(VECTOR.group))!;
     expect(invite.tag).toBe(VECTOR.tag);
     expect(await invite.leadsTo(group)).toBe(true);
@@ -91,7 +91,7 @@ describe('invites, as the app makes them', () => {
     expect(ConnectInvite.parse(invite.webLink)).toBe(invite.encoded);
     expect(await (await ConnectInvite.fromText(invite.webLink))!.leadsTo(group)).toBe(true);
     expect(await invite.leadsTo(await ConnectGroup.generate())).toBe(false);
-    expect(ConnectInvite.parse(`opentune://connect/invite#${invite.bare}`)).toBeNull();
+    expect(ConnectInvite.parse(`melodix://connect/invite#${invite.bare}`)).toBeNull();
     expect(ConnectInvite.parse(group.appLink)).toBeNull();
     expect(ConnectInvite.parse(group.webLink)).toBeNull();
     expect((await ConnectInvite.forAccount(group)).bare).not.toBe((await ConnectInvite.forAccount(group, 1)).bare);
@@ -331,11 +331,11 @@ describe('the account', () => {
     // The invite's group is named beside it, so a device that knows it was left doesn't knock there.
     expect(keptIn(await description(group, 4))).toEqual({ invite: (await ConnectInvite.forAccount(group, 4)).bare, epoch: 4, left: [], group: group.tag });
     expect(keptIn(await description(group))).toEqual({ invite: (await ConnectInvite.forAccount(group)).bare, epoch: 0, left: [], group: group.tag });
-    expect(keptIn(`opentune-connect:v2:${(await ConnectInvite.forAccount(group)).bare}`)).toEqual({ invite: (await ConnectInvite.forAccount(group)).bare, epoch: 0, left: [] });
+    expect(keptIn(`melodix-connect:v2:${(await ConnectInvite.forAccount(group)).bare}`)).toEqual({ invite: (await ConnectInvite.forAccount(group)).bare, epoch: 0, left: [] });
     // Groups left because their secret got out are named beside the invite; anything that isn't a tag is dropped.
     const gone = (await ConnectGroup.generate()).tag;
     expect(keptIn(await description(group, 2, [gone, 'not a tag', gone]))).toEqual({ invite: (await ConnectInvite.forAccount(group, 2)).bare, epoch: 2, left: [gone], group: group.tag });
-    expect(keptIn(`opentune-connect:v1:${group.encoded}`)).toEqual({ secret: group.encoded });
+    expect(keptIn(`melodix-connect:v1:${group.encoded}`)).toEqual({ secret: group.encoded });
     const other = (await ConnectGroup.generate()).encoded;
     // The secret found is never joined: this browser's own group's invite goes back.
     expect(afterOldSecret(group.encoded, group.encoded)).toEqual({ write: group.encoded, seen: true });

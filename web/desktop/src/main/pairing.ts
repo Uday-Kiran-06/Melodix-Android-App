@@ -10,7 +10,7 @@ import { networkInterfaces } from 'node:os';
  * goes through a server, and nothing is looked up by name.
  *
  * Wire format, unchanged so every phone works: each packet is a 4-byte big-endian length then
- * `nonce(12) || AES-256-GCM(ciphertext || tag)`, with "OpenTune pairing v1/<purpose>" as the
+ * `nonce(12) || AES-256-GCM(ciphertext || tag)`, with "Melodix pairing v1/<purpose>" as the
  * associated data. The phone sends purpose "session" (the cookie); this end answers "ack"
  * ("signed-in") or a "nack" naming why ("expired", "session").
  *
@@ -31,7 +31,7 @@ const SIGNING_COOKIES = new Set(['SAPISID', '__Secure-3PAPISID', '__Secure-1PAPI
 
 // ---- Crypto ------------------------------------------------------------------------
 
-const aad = (purpose: string) => Buffer.from(`OpenTune pairing v1/${purpose}`, 'utf8');
+const aad = (purpose: string) => Buffer.from(`Melodix pairing v1/${purpose}`, 'utf8');
 
 export function seal(key: Buffer, value: Buffer, purpose: string): Buffer {
   const nonce = randomBytes(12);
@@ -132,14 +132,14 @@ export interface Offer {
   also: string[];
 }
 
-/** The QR's link: `opentune://pair/[?take=…&also=…]#<base64url("1|host|port|expires|key")>`. */
+/** The QR's link: `melodix://pair/[?take=…&also=…]#<base64url("1|host|port|expires|key")>`. */
 export function linkOf(offer: Offer): string {
   const payload = b64url(Buffer.from(`1|${offer.host}|${offer.port}|${offer.expires}|${b64url(offer.key)}`, 'utf8'));
   const query = [
     ...(offer.take.length ? [`take=${[...offer.take].sort().join(',')}`] : []),
     ...(offer.also.length ? [`also=${offer.also.join(',')}`] : []),
   ];
-  return `opentune://pair/${query.length ? `?${query.join('&')}` : ''}#${payload}`;
+  return `melodix://pair/${query.length ? `?${query.join('&')}` : ''}#${payload}`;
 }
 
 // ---- The phone's other sign-ins ------------------------------------------------------

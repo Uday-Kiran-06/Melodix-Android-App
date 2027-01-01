@@ -11,8 +11,8 @@ import {
   type HttpResponse,
   type LastFmTrack,
   type PhoneSignInState,
-} from '@opentune/shared/bridge';
-import { publicHttps } from '@opentune/shared/addons';
+} from '@melodix/shared/bridge';
+import { publicHttps } from '@melodix/shared/addons';
 import { isReservedHost, lyricHeaders } from '../../../extension/lib/hostPolicy.ts';
 import { fetchWithDeadline, MB, readBounded, serialise } from '../../../extension/lib/http.ts';
 import { validateParams } from '../../../extension/lib/validate.ts';
@@ -26,7 +26,7 @@ import type { SpotifySession } from './spotify.ts';
 import type { Updater } from './updates.ts';
 import type { JsonStore } from './store.ts';
 import type { Telegram } from './telegram/telegram.ts';
-import { isTelegramMethod, validateTelegramParams } from '@opentune/shared/telegram/validate';
+import { isTelegramMethod, validateTelegramParams } from '@melodix/shared/telegram/validate';
 import type { Vault } from './vault.ts';
 import type { YouTubeSession } from './youtube.ts';
 

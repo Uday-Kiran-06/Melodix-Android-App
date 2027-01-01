@@ -78,9 +78,9 @@ export class AddonMail {
   ) {}
 
   static async of(secret: Uint8Array): Promise<AddonMail> {
-    const signing = await hkdf(secret, 'opentune/addons/sign', 32);
-    const key = await aesKey(await hkdf(secret, 'opentune/addons/key', 32));
-    const tag = toHex(await hkdf(secret, 'opentune/addons/d', 16));
+    const signing = await hkdf(secret, 'melodix/addons/sign', 32);
+    const key = await aesKey(await hkdf(secret, 'melodix/addons/key', 32));
+    const tag = toHex(await hkdf(secret, 'melodix/addons/d', 16));
     return new AddonMail(signing, key, tag, publicKeyOf(signing));
   }
 

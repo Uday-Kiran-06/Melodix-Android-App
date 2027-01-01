@@ -1,7 +1,7 @@
 import { getTdjson } from 'prebuilt-tdlib';
 import * as tdl from 'tdl';
-import type { TdTransport } from '@opentune/shared/telegram/client';
-import { td, type TdObject } from '@opentune/shared/telegram/tdjson';
+import type { TdTransport } from '@melodix/shared/telegram/client';
+import { td, type TdObject } from '@melodix/shared/telegram/tdjson';
 
 /**
  * TDLib in the main process: tdl (the Node binding, an N-API addon) over prebuilt-tdlib's

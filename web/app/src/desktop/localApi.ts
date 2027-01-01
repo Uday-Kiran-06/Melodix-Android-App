@@ -1,4 +1,4 @@
-import type { LocalApiState } from '@opentune/shared/bridge';
+import type { LocalApiState } from '@melodix/shared/bridge';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useConnect } from '@/connect/connect';

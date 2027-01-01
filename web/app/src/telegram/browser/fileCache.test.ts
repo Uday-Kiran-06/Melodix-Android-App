@@ -1,5 +1,5 @@
-import { InUse, MB, storageRequest } from '@opentune/shared/telegram/cache';
-import type { TelegramStore } from '@opentune/shared/telegram/store';
+import { InUse, MB, storageRequest } from '@melodix/shared/telegram/cache';
+import type { TelegramStore } from '@melodix/shared/telegram/store';
 import { describe, expect, it } from 'vitest';
 import { IdbFileCache, planEviction, type FileStore, type StoredFile, type UseLog } from './fileCache';
 

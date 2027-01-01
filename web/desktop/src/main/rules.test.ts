@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import type { DiscordNowPlaying, DiscordPresenceOptions } from '@opentune/shared/bridge';
+import type { DiscordNowPlaying, DiscordPresenceOptions } from '@melodix/shared/bridge';
 import { activityOf, cover, line, LOGO_URL } from './discord.ts';
 import { DESKTOP_LYRIC_ORIGINS, extraLyricHeaders, isDesktopLyricOrigin, NO_GRANTS, withGranted, withRevoked } from './grants.ts';
 import { ruleFor } from './netRules.ts';
@@ -16,7 +16,7 @@ test('network rules: InnerTube, media and scripts as YouTube; NepTune services; 
   assert.equal(ruleFor('https://www.youtube.com/s/player/abc/base.js'), 'cors-only');
   assert.deepEqual(ruleFor('https://rr1---sn-x.googlevideo.com/videoplayback?c=WEB_REMIX'), { origin: 'https://www.youtube.com', xOrigin: false });
   assert.deepEqual(ruleFor('https://rr1---sn-x.googlevideo.com/videoplayback?c=VISIONOS&x=1'), { origin: null, xOrigin: false });
-  assert.equal(ruleFor('https://addon-opentune.rethinknow.in/manifest.json'), 'own-service');
+  assert.equal(ruleFor('https://addon-melodix.rethinknow.in/manifest.json'), 'own-service');
   assert.equal(ruleFor('https://www.youtube.com/api/jnn/v1/Create'), null);
   assert.equal(ruleFor('http://music.youtube.com/youtubei/v1/browse'), null);
   assert.equal(ruleFor('https://evil.example/youtubei/'), null);
@@ -132,7 +132,7 @@ test('discord: the activity, its timestamps and buttons', () => {
   assert.equal((activityOf(TRACK, { ...OPTIONS, activityName: 'My Music' }, true, now) as Record<string, any>).name, 'My Music');
   assert.deepEqual(
     a.buttons.map((b: { url: string }) => b.url),
-    ['https://music.youtube.com/watch?v=dQw4w9WgXcQ', 'https://justshivv.github.io/Opentune/'],
+    ['https://music.youtube.com/watch?v=dQw4w9WgXcQ', 'https://justshivv.github.io/Melodix/'],
   );
   const custom = activityOf({ ...TRACK, playbackRate: 2 }, { ...OPTIONS, button1Text: 'Hear {song_name}', button2Text: 'https://example.com/me' }, false, now) as Record<string, any>;
   assert.equal(custom.type, undefined);

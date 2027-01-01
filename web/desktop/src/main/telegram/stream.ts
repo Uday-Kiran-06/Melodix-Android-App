@@ -1,11 +1,11 @@
 import { open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { InUse } from '@opentune/shared/telegram/cache';
-import { NotFound, type TelegramFileReader, type TelegramFiles } from '@opentune/shared/telegram/files';
-import { contentTypeOf } from '@opentune/shared/telegram/formats';
-import { CHUNK, imageType, parseRange, rangeHeaders, type ByteRange } from '@opentune/shared/telegram/range';
-import type { TelegramStore } from '@opentune/shared/telegram/store';
-import { fileLength, type TgFile } from '@opentune/shared/telegram/types';
+import type { InUse } from '@melodix/shared/telegram/cache';
+import { NotFound, type TelegramFileReader, type TelegramFiles } from '@melodix/shared/telegram/files';
+import { contentTypeOf } from '@melodix/shared/telegram/formats';
+import { CHUNK, imageType, parseRange, rangeHeaders, type ByteRange } from '@melodix/shared/telegram/range';
+import type { TelegramStore } from '@melodix/shared/telegram/store';
+import { fileLength, type TgFile } from '@melodix/shared/telegram/types';
 
 /**
  * The page plays Telegram songs from neptune-tg://media/<unique id>, a scheme the main process
@@ -17,7 +17,7 @@ import { fileLength, type TgFile } from '@opentune/shared/telegram/types';
  */
 
 export const STREAM_SCHEME = 'neptune-tg';
-export { CHUNK, chunksOf, imageType, parseRange, rangeHeaders, type ByteRange } from '@opentune/shared/telegram/range';
+export { CHUNK, chunksOf, imageType, parseRange, rangeHeaders, type ByteRange } from '@melodix/shared/telegram/range';
 
 export interface StreamDeps {
   store: TelegramStore;

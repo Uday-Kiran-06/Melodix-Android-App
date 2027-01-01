@@ -1,5 +1,5 @@
-import { PLAYING } from '@opentune/shared/telegram/files';
-import { fileLength, type TelegramClient, type TgFile } from '@opentune/shared/telegram/types';
+import { PLAYING } from '@melodix/shared/telegram/files';
+import { fileLength, type TelegramClient, type TgFile } from '@melodix/shared/telegram/types';
 
 /**
  * Fetching a whole Telegram file in the browser, with its progress: the web player plays a

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { normalizeCode, normalizePhone, problemOf, stepOf, validHash, validId } from '@opentune/shared/telegram/auth';
-import { auth } from '@opentune/shared/telegram/tdjson';
-import { TgError } from '@opentune/shared/telegram/types';
+import { normalizeCode, normalizePhone, problemOf, stepOf, validHash, validId } from '@melodix/shared/telegram/auth';
+import { auth } from '@melodix/shared/telegram/tdjson';
+import { TgError } from '@melodix/shared/telegram/types';
 
 test('telegram auth: TDLib’s states as tdl hands them back', () => {
   assert.deepEqual(auth({ _: 'authorizationStateWaitTdlibParameters' }), { type: 'wait-parameters' });

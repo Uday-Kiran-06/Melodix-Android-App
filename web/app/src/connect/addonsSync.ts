@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { endpoint, type Addon } from '@opentune/shared/addons';
+import { endpoint, type Addon } from '@melodix/shared/addons';
 import { isRetiredSource } from '@/addons/catalog';
 import { useAddons } from '@/addons/client';
 import { toast } from '@/components/toastStore';
@@ -86,7 +86,7 @@ export const storedSync: AddonSyncStore = {
 export function dropOldAddonSync(): void {
   for (const key of OLD_KEYS) {
     try {
-      localStorage.removeItem(`opentune:reco:${key}`);
+      localStorage.removeItem(`melodix:reco:${key}`);
     } catch {
       /* Nothing kept to remove. */
     }

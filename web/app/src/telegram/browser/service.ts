@@ -1,10 +1,10 @@
-import type { TelegramInfo } from '@opentune/shared/bridge';
-import { NotFound, PLAYING } from '@opentune/shared/telegram/files';
-import { contentTypeOf } from '@opentune/shared/telegram/formats';
-import { TelegramService, type ReadyParts } from '@opentune/shared/telegram/service';
-import type { ClientHandle, Device, KeySafe } from '@opentune/shared/telegram/session';
-import type { LibraryStorage, TelegramStore } from '@opentune/shared/telegram/store';
-import { validateTelegramParams } from '@opentune/shared/telegram/validate';
+import type { TelegramInfo } from '@melodix/shared/bridge';
+import { NotFound, PLAYING } from '@melodix/shared/telegram/files';
+import { contentTypeOf } from '@melodix/shared/telegram/formats';
+import { TelegramService, type ReadyParts } from '@melodix/shared/telegram/service';
+import type { ClientHandle, Device, KeySafe } from '@melodix/shared/telegram/session';
+import type { LibraryStorage, TelegramStore } from '@melodix/shared/telegram/store';
+import { validateTelegramParams } from '@melodix/shared/telegram/validate';
 import { BrowserTelegramClient } from './client';
 import { downloadWhole, type FetchProgress } from './download';
 import { IdbFileCache, type FileStore, type UseLog } from './fileCache';
@@ -17,7 +17,7 @@ export interface TelegramBlob {
 }
 
 /**
- * Telegram in the web player: the shared service (@opentune/shared/telegram/service, the same
+ * Telegram in the web player: the shared service (@melodix/shared/telegram/service, the same
  * sign-in, library, syncing and cache rules as the desktop app) with TDLib as WebAssembly in a
  * worker (tdweb.ts). A song plays once all of it is here: TDLib fetches it at the playing
  * priority while the player shows how far it's got, then the page plays it from a Blob, so

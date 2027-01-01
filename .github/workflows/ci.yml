@@ -56,7 +56,7 @@ jobs:
           --tests '*PodcastParserTest'
           --tests '*PodcastsTest'
           --tests '*SongCommentsTest'
-          --tests 'com.opentune.data.telegram.*'
+          --tests 'com.melodix.data.telegram.*'
           --tests '*TelegramDataSourceTest'
       - name: Player and sign-in regression tests
         run: >-
@@ -143,10 +143,10 @@ jobs:
       - name: Package Hostinger backend
         run: |
           bash services/lossless-addon/vps/pack.sh hostinger-package
-          timeout 90s node scripts/check-hostinger-package.mjs hostinger-package/opentune-hostinger.zip
+          timeout 90s node scripts/check-hostinger-package.mjs hostinger-package/melodix-hostinger.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: opentune-hostinger
+          name: melodix-hostinger
           path: hostinger-package/
 
       - uses: actions/setup-java@v4

@@ -11,9 +11,9 @@ import { isMobileBrowser } from '@/lib/platform';
 import { LYRIC_EXTENSION_ORIGINS } from '@/lyrics/http';
 
 const mobile = isMobileBrowser();
-/** Safari has no OpenTune extension: the popup says which browsers do. */
+/** Safari has no Melodix extension: the popup says which browsers do. */
 const safari = /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
-const DONE_KEY = 'opentune:allow-gate-done';
+const DONE_KEY = 'melodix:allow-gate-done';
 /** How long a returning visitor waits for the extension before a quiet "Connecting…" shows. */
 const CONNECTING_HINT_MS = 1500;
 
@@ -67,7 +67,7 @@ function useAddonAccess(present: boolean) {
 }
 
 /**
- * The web player's first-run popup: install the OpenTune extension, then let it
+ * The web player's first-run popup: install the Melodix extension, then let it
  * reach the lyric providers and the audio add-ons' hosts. The player behind it
  * is locked until all three are done. Phones skip it: their browsers can't run
  * the extension, and the shell already points them at the app.

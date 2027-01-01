@@ -1,5 +1,5 @@
-import type { Bridge, BridgeMethod, ParamsOf, ResultOf } from '@opentune/shared/bridge';
-import { fromBase64Url, SHARE_KIND, shareKey, shareLink, shareOpen, shareSeal, shareTag, toBase64Url } from '@opentune/shared/share';
+import type { Bridge, BridgeMethod, ParamsOf, ResultOf } from '@melodix/shared/bridge';
+import { fromBase64Url, SHARE_KIND, shareKey, shareLink, shareOpen, shareSeal, shareTag, toBase64Url } from '@melodix/shared/share';
 import { describe, expect, it, vi } from 'vitest';
 import type { NostrEvent } from '@/together/nostr';
 import type { TransportFactory } from '@/together/session';
@@ -51,12 +51,12 @@ describe('share crypto', () => {
 
   it('puts the secret where an older phone doesn\'t look', () => {
     const link = shareLink('PUB', 9, ['discord'], MIXED.secret);
-    expect(link.startsWith(`opentune://pair/web?k=${MIXED.secret}#`)).toBe(true);
-    expect(shareLink('PUB', 9, ['discord']).startsWith('opentune://pair/web#')).toBe(true);
+    expect(link.startsWith(`melodix://pair/web?k=${MIXED.secret}#`)).toBe(true);
+    expect(shareLink('PUB', 9, ['discord']).startsWith('melodix://pair/web#')).toBe(true);
   });
 });
 
-// Made with Node's own ECDH and HKDF (input: ECDH's x then the secret, info "OpenTune share v2"); core's WebShareTest checks it too.
+// Made with Node's own ECDH and HKDF (input: ECDH's x then the secret, info "Melodix share v2"); core's WebShareTest checks it too.
 const MIXED = {
   secret: 'WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo',
   packet: 'AAECAwQFBgcICQoLj75g6CrPf56P1rGomH5wbNQl8BFrKcrxAHAd3dFkftem3Kd9o6nl9kGp8liBb5up4Z6CZBQGd-u8GIgThpFR5VG7OAHWtwm_bt-xhg',
@@ -102,7 +102,7 @@ describe('startPhoneSignIn', () => {
     await vi.waitFor(() => expect(states.at(-1)?.step).toBe('code'));
     const tag = await shareTag(publicKey);
     expect(filter['#t']).toEqual([tag]);
-    expect((states.at(-1) as { link: string }).link.startsWith('opentune://pair/web#')).toBe(true);
+    expect((states.at(-1) as { link: string }).link.startsWith('melodix://pair/web#')).toBe(true);
 
     // The phone's side (WebShare.kt).
     const phone = await crypto.subtle.generateKey(ecdh, true, ['deriveBits']);

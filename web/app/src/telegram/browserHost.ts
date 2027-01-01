@@ -1,4 +1,4 @@
-import type { TelegramInfo } from '@opentune/shared/bridge';
+import type { TelegramInfo } from '@melodix/shared/bridge';
 import type { BrowserTelegramRuntime } from './browser/runtime';
 import { hasBrowserSetup, publishBrowserTelegram, useTelegramFetch } from './host';
 import { parseManifest, type TdwebManifest } from './manifest';

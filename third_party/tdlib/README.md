@@ -43,7 +43,7 @@ relative path to its sources), so the output doesn't depend on where it was buil
 native methods on (`example/java/org/drinkless/tdlib/JsonClient.java` at the commit above,
 unchanged). `build-android.sh --check-java` fetches TDLib at the pin and compares it, and CI runs
 that check. The app speaks TDLib's JSON API through it with a small hand-written mapping
-(`app/src/main/java/com/opentune/telegram/TdJson.kt`) of the few calls and types it uses; there
+(`app/src/main/java/com/melodix/telegram/TdJson.kt`) of the few calls and types it uses; there
 are no other bindings.
 
 ### How this differs from TDLib's example scripts
@@ -85,7 +85,7 @@ clients) calls it first and downloads the artifact into `third_party/tdlib/out`.
 
 ## The web player
 
-The browser web player (`web/app`, served at `/Opentune/player/`) runs TDLib in the page:
+The browser web player (`web/app`, served at `/Melodix/player/`) runs TDLib in the page:
 TDLib compiled to WebAssembly with Emscripten, inside TDLib's own JavaScript wrapper, tdweb
 (`example/web/tdweb`). The npm `tdweb` package isn't used; `build-web.sh` builds it all from the
 same pinned TDLib commit.
@@ -134,7 +134,7 @@ In CI, `tdlib.yml` with `web: true` runs it (the `web` job), caches `out-web` un
 `tdlib-web-<--key>` (the TDLib commit, the OpenSSL tag and commit, the emsdk version and image
 digest, the patch's and the script's hashes) and hands the files on as the `tdlib-web` artifact. The
 Website workflow (`pages.yml`) calls it, waits for it, and copies the artifact to
-`site/player/tdlib/`, so the files are served at `https://justshivv.github.io/Opentune/player/tdlib/`.
+`site/player/tdlib/`, so the files are served at `https://justshivv.github.io/Melodix/player/tdlib/`.
 The player fetches `tdlib/manifest.json` only when Telegram is opened, and `tdweb.js` (then the
 worker and the `.wasm`) only once there are keys to start it; without the manifest, Telegram isn't
 offered. A first build takes long and Pages runs cancel each other, so after changing a pin, run

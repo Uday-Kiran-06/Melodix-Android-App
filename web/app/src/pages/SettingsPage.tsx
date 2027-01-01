@@ -237,7 +237,7 @@ function ExtensionCard() {
 
 /**
  * Settings (SettingsSheet on the phone): sources and playback first, then
- * how it looks, the accounts it uses, Listen Together, and where OpenTune
+ * how it looks, the accounts it uses, Listen Together, and where Melodix
  * lives. One page, grouped rows, a list of the sections beside it.
  */
 export default function SettingsPage() {
@@ -417,7 +417,7 @@ export default function SettingsPage() {
             <section className={`${settingsUi.group}${isDesktop ? ' mt-5' : ''}`}>
               <ExternalRow href={config.androidAppUrl} icon={<Glyph Icon={Smartphone} color="#2fa84f" />} title="NepTune for Android" value="Download" />
               <ExternalRow href={links.tv} icon={<Glyph Icon={Tv} color="#3478f6" />} title="NepTune on TV" />
-              <ExternalRow href="https://justshivv.github.io/Opentune/addons/" icon={<Glyph Icon={Wrench} color="#e5483a" />} title="Build an add-on" />
+              <ExternalRow href="https://justshivv.github.io/Melodix/addons/" icon={<Glyph Icon={Wrench} color="#e5483a" />} title="Build an add-on" />
               <ExternalRow href={links.github} icon={<Glyph Icon={SiGithub} color="#24292f" />} title="Source code" value="GitHub" />
               <ExternalRow href={links.discord} icon={<Glyph Icon={SiDiscord} color="#5865f2" />} title="Community" value="Discord" />
               {/* The website, social accounts, donation page and privacy policy, each only when the dashboard sets it. */}

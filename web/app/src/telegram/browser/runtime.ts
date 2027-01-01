@@ -1,5 +1,5 @@
-import type { TelegramInfo } from '@opentune/shared/bridge';
-import { DEFAULT_CACHE, TelegramStore } from '@opentune/shared/telegram/store';
+import type { TelegramInfo } from '@melodix/shared/bridge';
+import { DEFAULT_CACHE, TelegramStore } from '@melodix/shared/telegram/store';
 import { TDWEB_INSTANCE } from '../names';
 import { BrowserTelegramClient } from './client';
 import type { FetchProgress } from './download';

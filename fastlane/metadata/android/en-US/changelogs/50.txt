@@ -1,4 +1,4 @@
-• Melodix v1.3.0: Synced all core, playback, download, search, and stability fixes from OpenTune.
+• Melodix v1.3.0: Synced all core, playback, download, search, and stability fixes from Melodix.
 • Fixed main-thread hangs on cache/keystore reads, long queues, and Spotify sync.
 • Fixed Spotify clientToken HTTP 400, preview-stream detection, and USB DAC 44.1 kHz output.
 • Improved download resume, SponsorBlock mid-song toggle, and casting/audio output switching.

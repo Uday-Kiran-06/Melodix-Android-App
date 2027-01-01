@@ -1,4 +1,4 @@
-const SESSION_KEY = 'opentune.control.session';
+const SESSION_KEY = 'melodix.control.session';
 let token = '', revision = 0, data, history = [];
 try { token = sessionStorage.getItem(SESSION_KEY) || ''; } catch { /* Storage may be disabled. */ }
 const $ = id => document.getElementById(id);

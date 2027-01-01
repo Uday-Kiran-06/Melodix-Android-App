@@ -15,27 +15,27 @@ trap 'rm -rf "$work"' EXIT
 
 appdir="$work/NepTune-Classic.AppDir"
 mkdir -p "$appdir"
-cp -a "$app" "$appdir/opentune"
+cp -a "$app" "$appdir/melodix"
 
 cat > "$appdir/AppRun" <<'EOF'
 #!/bin/sh
 here=$(dirname "$(readlink -f "$0")")
-exec "$here/opentune/bin/NepTune Classic" "$@"
+exec "$here/melodix/bin/NepTune Classic" "$@"
 EOF
 chmod +x "$appdir/AppRun"
 
-cat > "$appdir/opentune.desktop" <<'EOF'
+cat > "$appdir/melodix.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=NepTune Classic
 Comment=A music player for YouTube Music
 Exec=AppRun
-Icon=opentune
+Icon=melodix
 Categories=AudioVideo;Audio;Player;
 Terminal=false
 EOF
-cp "$here/icons/AppIcon.png" "$appdir/opentune.png"
-ln -s opentune.png "$appdir/.DirIcon"
+cp "$here/icons/AppIcon.png" "$appdir/melodix.png"
+ln -s melodix.png "$appdir/.DirIcon"
 
 # A fixed appimagetool release, checked against its SHA-256 before it runs: never the moving
 # "continuous" build, and never a download that doesn't match. To move to a newer release,

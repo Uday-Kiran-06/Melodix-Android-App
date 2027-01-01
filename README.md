@@ -52,7 +52,7 @@
 git clone https://github.com/Uday-Kiran-06/Melodix-Android-App.git
 
 # Enter the project directory
-cd Melodix-Android-App/opentune
+cd Melodix-Android-App/melodix
 
 # Build the Debug APK
 ./gradlew assembleDebug
@@ -76,5 +76,5 @@ The APK will be generated at:
 This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**.  
 See the [`LICENSE`](LICENSE) file for complete terms.
 
-Based on OpenTune / ViMusic, Copyright (C) 2024-2026 OpenTune contributors.
+Based on Melodix / ViMusic, Copyright (C) 2024-2026 Melodix contributors.
 All trademarks, logos and brand names are the property of their respective owners.

@@ -16,7 +16,7 @@ import { fromBase64, toBase64 } from './bytes.ts';
 
 /**
  * TDLib's JSON interface, as far as the read-only Telegram client goes (the phone app's
- * app/src/main/java/com/opentune/telegram/TdJson.kt): the requests it sends, as TDLib names
+ * app/src/main/java/com/melodix/telegram/TdJson.kt): the requests it sends, as TDLib names
  * them in td_api.tl for TDLib 1.8.70, and the objects and updates it reads back. Only the
  * calls in READ_ONLY_METHODS are ever sent; the transport refuses anything else.
  *
