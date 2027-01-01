@@ -248,12 +248,10 @@ internal val SETTINGS_CATEGORIES = listOf(
         ),
     ),
     SettingsCategory(
-        "about", "About", "Source code, community, help and privacy", AppIcons.Info,
+        "about", "About", "Source code and help", AppIcons.Info,
         listOf(
-            "Developers" to listOf("justshivv", "aerluc"),
-            "Community" to listOf("Melodix community", "Contributors", "Source code", "Star on GitHub", "Support Melodix"),
+            "Community" to listOf("Source code"),
             "Help" to listOf("Show the welcome again", "Export diagnostics"),
-            "Privacy" to listOf("Count this phone in usage numbers"),
         ),
     ),
 )
