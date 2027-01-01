@@ -123,7 +123,7 @@ fetch "$WORK/openssl" "$OPENSSL_REPO" "refs/tags/$OPENSSL_TAG" "$OPENSSL_COMMIT"
 # of that tag (openssl-OpenSSL_1_1_0l/), so the script unpacks the checked tree instead.
 git -C "$WORK/openssl" archive --format=tar --prefix="openssl-$OPENSSL_TAG/" "$OPENSSL_COMMIT" | gzip -n > "$WEB/$OPENSSL_TAG.tar.gz"
 
-# NepTune only reads: tdweb turns secret chats on with its database, and TDLib then accepts new
+# Melodix only reads: tdweb turns secret chats on with its database, and TDLib then accepts new
 # secret chats by itself. The patch keeps them off; it must apply exactly, or nothing is built.
 git -C "$TD" apply --check "$PATCH" || die "$PATCH doesn't apply to TDLib $TDLIB_COMMIT"
 git -C "$TD" apply "$PATCH"

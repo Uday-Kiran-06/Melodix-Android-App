@@ -1,6 +1,6 @@
 /**
  * Byte ranges as a media element asks for them (RFC 9110 §14), and what a cover file is: the
- * pure part of serving Telegram files to the player, used by the desktop app's neptune-tg:
+ * pure part of serving Telegram files to the player, used by the desktop app's melodix-tg:
  * scheme (web/desktop/src/main/telegram/stream.ts).
  */
 

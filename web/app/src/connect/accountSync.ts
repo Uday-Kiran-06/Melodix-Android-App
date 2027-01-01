@@ -40,7 +40,7 @@ export type Kept = { invite: string; epoch: number; left: string[]; group?: stri
 
 export async function description(group: ConnectGroup, epoch = 0, left: string[] = []): Promise<string> {
   const named = left.filter((t, i) => TAG.test(t) && left.indexOf(t) === i).slice(-MAX_LEFT);
-  return `Lets your NepTune devices find each other. Keep it private; deleting it only stops them joining by themselves.\n${PREFIX}${(await ConnectInvite.forAccount(group, epoch)).bare}${epoch > 0 ? `:${epoch}` : ''}`
+  return `Lets your Melodix devices find each other. Keep it private; deleting it only stops them joining by themselves.\n${PREFIX}${(await ConnectInvite.forAccount(group, epoch)).bare}${epoch > 0 ? `:${epoch}` : ''}`
     + `\n${GROUP_PREFIX}${group.tag}`
     + (named.length ? `\n${LEFT_PREFIX}${named.join(',')}` : '');
 }

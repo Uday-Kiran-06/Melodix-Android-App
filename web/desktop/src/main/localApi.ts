@@ -4,7 +4,7 @@ import type { LocalApiState } from '@melodix/shared/bridge';
 import type { JsonStore } from './store.ts';
 
 /**
- * Opt-in loopback-only HTTP control API (`127.0.0.1`) for NepTune Desktop (Electron):
+ * Opt-in loopback-only HTTP control API (`127.0.0.1`) for Melodix Desktop (Electron):
  * - Disabled by default until enabled in Settings.
  * - Strictly bound to `127.0.0.1`.
  * - Requires `Authorization: Bearer <token>` verified with `timingSafeEqual`.
@@ -305,7 +305,7 @@ export class LocalApiService {
     // 2) Authenticate Bearer token in constant time.
     const expected = this.deps.secrets.get(TOKEN_VAULT_KEY)?.trim() ?? '';
     if (!isAuthorizedBearer(req.headers.authorization, expected)) {
-      res.setHeader('WWW-Authenticate', 'Bearer realm="NepTune Local API"');
+      res.setHeader('WWW-Authenticate', 'Bearer realm="Melodix Local API"');
       sendJson(res, 401, { error: 'unauthorized' });
       return;
     }

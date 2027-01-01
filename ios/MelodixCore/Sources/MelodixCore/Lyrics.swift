@@ -130,7 +130,7 @@ public enum TrackNameCleaner {
  */
 public enum Lrclib {
     static let base = "https://lrclib.net/api"
-    static let userAgent = "NepTune iOS (https://github.com/justshivv/Melodix)"
+    static let userAgent = "Melodix iOS (https://github.com/justshivv/Melodix)"
     static let toleranceS = 8.0
     static let closeS = 2.0
 

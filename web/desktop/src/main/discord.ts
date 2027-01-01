@@ -6,15 +6,15 @@ import type { DiscordNowPlaying, DiscordPresenceOptions, DiscordState } from '@m
 import { JsonStore } from './store.ts';
 
 /**
- * "Listening to NepTune" on the listener's Discord profile, through the Discord app running
+ * "Listening to Melodix" on the listener's Discord profile, through the Discord app running
  * on this computer (its local RPC socket), the way Discord means apps to do it. No account
  * token is involved, and it works only while the Discord app is open. As the Compose app
  * (desktop/.../DiscordPresence.kt).
  *
  * Discord heads the card with the registered name of the application whose id the handshake
- * gives, so it has to be NepTune's own: the build's (DISCORD_APP_ID) or one pasted in
+ * gives, so it has to be Melodix's own: the build's (DISCORD_APP_ID) or one pasted in
  * Settings. With neither, nothing is shown rather than a card carrying another app's name.
- * The card also names itself NepTune (or the name chosen in Settings), which a Discord that
+ * The card also names itself Melodix (or the name chosen in Settings), which a Discord that
  * takes an activity's own name shows instead of the registered one.
  */
 
@@ -26,7 +26,7 @@ const OP_FRAME = 1;
 const OP_CLOSE = 2;
 const RETRY_MS = 15_000;
 const SITE = 'https://justshivv.github.io/Melodix/';
-const APP_NAME = 'NepTune';
+const APP_NAME = 'Melodix';
 /** The app's mark, as the phone's card carries it. */
 export const LOGO_URL = 'https://raw.githubusercontent.com/justshivv/Melodix/main/site/icon-512.png';
 
@@ -77,7 +77,7 @@ export function activityOf(track: DiscordNowPlaying, options: DiscordPresenceOpt
   if (options.button2Visible) {
     // A web address given as the second button's text is where the button goes.
     const text = options.button2Text.trim();
-    buttons.push({ label: label(resolve(text, track), 'Visit NepTune'), url: isLink(text) && text.length <= 512 ? text : SITE });
+    buttons.push({ label: label(resolve(text, track), 'Visit Melodix'), url: isLink(text) && text.length <= 512 ? text : SITE });
   }
   const image = cover(track.artworkUrl);
   const name = line(options.activityName.trim() || APP_NAME);

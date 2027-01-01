@@ -1,6 +1,6 @@
 import type { TelegramInfo } from '@melodix/shared/bridge';
 import { create } from 'zustand';
-import { NEPTUNE_DB, SEALED_PREFIX, SECRETS_STORE } from './names';
+import { MELODIX_DB, SEALED_PREFIX, SECRETS_STORE } from './names';
 
 /**
  * Telegram in the plain web player: the part that loads with the player, kept small. It reads
@@ -22,9 +22,9 @@ export async function hasBrowserSetup(): Promise<boolean> {
   try {
     const factory = globalThis.indexedDB;
     if (!factory) return false;
-    if (typeof factory.databases === 'function' && !(await factory.databases()).some((d) => d.name === NEPTUNE_DB)) return false;
+    if (typeof factory.databases === 'function' && !(await factory.databases()).some((d) => d.name === MELODIX_DB)) return false;
     const db = await new Promise<IDBDatabase | null>((resolve) => {
-      const request = factory.open(NEPTUNE_DB);
+      const request = factory.open(MELODIX_DB);
       request.onupgradeneeded = () => request.transaction?.abort();
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => resolve(null);

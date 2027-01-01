@@ -13,21 +13,21 @@ here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-appdir="$work/NepTune-Classic.AppDir"
+appdir="$work/Melodix-Classic.AppDir"
 mkdir -p "$appdir"
 cp -a "$app" "$appdir/melodix"
 
 cat > "$appdir/AppRun" <<'EOF'
 #!/bin/sh
 here=$(dirname "$(readlink -f "$0")")
-exec "$here/melodix/bin/NepTune Classic" "$@"
+exec "$here/melodix/bin/Melodix Classic" "$@"
 EOF
 chmod +x "$appdir/AppRun"
 
 cat > "$appdir/melodix.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=NepTune Classic
+Name=Melodix Classic
 Comment=A music player for YouTube Music
 Exec=AppRun
 Icon=melodix

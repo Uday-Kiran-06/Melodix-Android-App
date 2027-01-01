@@ -3,7 +3,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 /**
  * The tray mini player's only way to the main process (src/main/trayPopup.ts): the player's
  * state as the main window sends it, and its buttons back. Nothing of Node or Electron is
- * exposed. The page finds it as `window.neptunePopup` (web/app/src/desktop/popup).
+ * exposed. The page finds it as `window.melodixPopup` (web/app/src/desktop/popup).
  */
 
 function listen(channel: string, listener: (value: unknown) => void): () => void {
@@ -14,7 +14,7 @@ function listen(channel: string, listener: (value: unknown) => void): () => void
   };
 }
 
-contextBridge.exposeInMainWorld('neptunePopup', {
+contextBridge.exposeInMainWorld('melodixPopup', {
   /** The player's state, sent by the main window while the popup is open. */
   onState: (listener: (state: unknown) => void) => listen('popup:state', listener),
   /** The popup has just come on screen. */

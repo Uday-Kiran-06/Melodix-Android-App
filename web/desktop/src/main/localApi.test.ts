@@ -8,7 +8,7 @@ import { LocalApiService, NO_LOCAL_API, type LocalApiConfig, type LocalApiOp } f
 import { JsonStore } from './store.ts';
 
 function createFixture() {
-  const dir = mkdtempSync(join(tmpdir(), 'neptune-local-api-'));
+  const dir = mkdtempSync(join(tmpdir(), 'melodix-local-api-'));
   const config = new JsonStore<LocalApiConfig>(join(dir, 'local-api.json'), NO_LOCAL_API);
   const secretsMap = new Map<string, string>();
   const ops: LocalApiOp[] = [];
@@ -31,7 +31,7 @@ function createFixture() {
       ops.push(op);
       switch (op.op) {
         case 'status':
-          return { status: 200, body: { app: 'neptune', playing: true, track: { videoId: 'dQw4w9WgXcQ', title: 'Test' }, queue: [] } };
+          return { status: 200, body: { app: 'melodix', playing: true, track: { videoId: 'dQw4w9WgXcQ', title: 'Test' }, queue: [] } };
         case 'lyrics':
           return {
             status: 200,
@@ -50,7 +50,7 @@ function createFixture() {
         case 'queue':
           return { status: 200, body: { ok: true, mode: op.mode, track: { videoId: op.videoId ?? 'fJ9rUzIMcZQ' } } };
         case 'control':
-          return { status: 200, body: { ok: true, action: op.action, status: { app: 'neptune', playing: false } } };
+          return { status: 200, body: { ok: true, action: op.action, status: { app: 'melodix', playing: false } } };
       }
     },
   });
@@ -121,7 +121,7 @@ test('LocalApiService is off by default and refuses unauthenticated / cross-orig
     assert.equal(ok.status, 200);
     assert.equal(ok.headers['access-control-allow-origin'], undefined);
     assert.equal(ok.headers['cache-control'], 'no-store');
-    assert.equal(JSON.parse(ok.body).app, 'neptune');
+    assert.equal(JSON.parse(ok.body).app, 'melodix');
   } finally {
     await fx.cleanup();
   }
@@ -197,7 +197,7 @@ test('LocalApiService routes search, play, queue, control and enforces token rot
 });
 
 test('LocalApiService disabling while token is being saved does not leave the server listening', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'neptune-local-api-race-'));
+  const dir = mkdtempSync(join(tmpdir(), 'melodix-local-api-race-'));
   const config = new JsonStore<LocalApiConfig>(join(dir, 'local-api.json'), { enabled: false, port: 0 });
   const secretsMap = new Map<string, string>();
   let releaseSave!: () => void;

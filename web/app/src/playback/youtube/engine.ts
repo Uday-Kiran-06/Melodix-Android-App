@@ -226,7 +226,7 @@ export class YouTubeEngine {
 
   /**
    * A song from the listener's Telegram chats: in the desktop app, one file the main process
-   * serves over neptune-tg:, Range requests and all, while TDLib downloads it; in the browser,
+   * serves over melodix-tg:, Range requests and all, while TDLib downloads it; in the browser,
    * the whole file once the page's own TDLib has fetched it (its progress shows meanwhile), as
    * an object URL. Played as a single file, the way an add-on's FLAC is, so seeking, the queue
    * and Now Playing work as for any song.

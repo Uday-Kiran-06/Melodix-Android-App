@@ -1,6 +1,6 @@
 # Desktop architecture
 
-> **Retired.** NepTune Classic, the Compose app in `desktop/`, is no longer built, released or given new features. The desktop app is the Electron one in `web/desktop`. The code stays here for reference.
+> **Retired.** Melodix Classic, the Compose app in `desktop/`, is no longer built, released or given new features. The desktop app is the Electron one in `web/desktop`. The code stays here for reference.
 
 How the desktop app (`:desktop`) is put together and how it shares code with the phone, TV and watch apps. The upgrade plan is in [desktop-upgrade-plan.md](desktop-upgrade-plan.md); security is in [security.md](security.md).
 
@@ -107,4 +107,4 @@ Everything is under `~/.melodix/`:
 
 `compose.desktop.application.nativeDistributions` in `desktop/build.gradle.kts` makes the MSI, EXE, DMG, DEB and RPM with jpackage. CI wraps the app image into an AppImage (`desktop/packaging/appimage.sh`) and a Windows portable zip.
 
-`.github/workflows/desktop-release.yml` builds them for a release, names them for its tag, signs them where the signing secrets are set, writes a `.sha256` beside each file, and attaches them all to the release. A last job collects the checksums into `NepTune-Classic-<tag>-desktop-SHA256SUMS.txt`. The signing secrets are listed in [security.md](security.md).
+`.github/workflows/desktop-release.yml` builds them for a release, names them for its tag, signs them where the signing secrets are set, writes a `.sha256` beside each file, and attaches them all to the release. A last job collects the checksums into `Melodix-Classic-<tag>-desktop-SHA256SUMS.txt`. The signing secrets are listed in [security.md](security.md).

@@ -41,7 +41,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BUCKET: neptune-beta
+  BUCKET: melodix-beta
 
 jobs:
   tdlib:
@@ -103,7 +103,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           sed -i "s/versionName = \"[^\"]*\"/versionName = \"$version\"/" app/build.gradle.kts
           grep -m1 versionName app/build.gradle.kts
-          echo "### NepTune $version from $(git rev-parse --short=7 HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Melodix $version from $(git rev-parse --short=7 HEAD)" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/download-artifact@v4
         with:
@@ -150,9 +150,9 @@ jobs:
               | grep -F 'Signer #1 certificate SHA-256 digest: 23e77142d7f0ae4d65e5e5a3dccb8e735c0042e93ffd29ab5fafe2521ab5d5a2'
             "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | sed -n '1p' | grep -F "versionName='$VERSION'"
             abi=$(basename "$apk" .apk | sed -e 's/^app-//' -e 's/-release$//')
-            cp "$apk" "dist/NepTune-v$VERSION-$abi.apk"
+            cp "$apk" "dist/Melodix-v$VERSION-$abi.apk"
           done
-          (cd dist && sha256sum *.apk > "NepTune-v$VERSION-SHA256SUMS.txt")
+          (cd dist && sha256sum *.apk > "Melodix-v$VERSION-SHA256SUMS.txt")
           ls -l dist
 
       - uses: actions/setup-node@v4
@@ -188,7 +188,7 @@ jobs:
           set -euo pipefail
           out="$(npx --yes wrangler@4 deploy 2>&1)"
           echo "$out"
-          url="${CUSTOM_URL:-$(grep -oE 'https://neptune-beta\.[A-Za-z0-9.-]+\.workers\.dev' <<< "$out" | head -n 1)}"
+          url="${CUSTOM_URL:-$(grep -oE 'https://melodix-beta\.[A-Za-z0-9.-]+\.workers\.dev' <<< "$out" | head -n 1)}"
           if [ -z "$url" ]; then
             echo "::error::Couldn't tell the download address. Set the BETA_DOWNLOAD_URL variable."
             exit 1
@@ -223,9 +223,9 @@ jobs:
             case "$f" in *.apk) type=application/vnd.android.package-archive ;; *) type="text/plain; charset=utf-8" ;; esac
             npx --yes wrangler@4 r2 object put "$BUCKET/$link/$(basename "$f")" --file "$f" --content-type "$type" --remote
           done
-          at="$SITE/$link/NepTune-v$VERSION"
+          at="$SITE/$link/Melodix-v$VERSION"
           nl=$'\n'
-          body="${ROLE:+<@&$ROLE> }**NepTune $VERSION** is ready to test ($REF at $(git rev-parse --short=7 HEAD))."
+          body="${ROLE:+<@&$ROLE> }**Melodix $VERSION** is ready to test ($REF at $(git rev-parse --short=7 HEAD))."
           [ -n "$NOTES" ] && body+="$nl$nl${NOTES:0:900}"
           body+="$nl${nl}Download:"
           body+="$nl- Most phones: $at-arm64-v8a.apk"

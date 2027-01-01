@@ -5,7 +5,7 @@
 // anything else is "not found", and a beta older than KEEP_DAYS is gone (the
 // bucket's own rule deletes it too).
 
-const LINK = /^\/([0-9a-f]{32})\/(NepTune-[0-9A-Za-z.\-]+\.(?:apk|txt))$/;
+const LINK = /^\/([0-9a-f]{32})\/(Melodix-[0-9A-Za-z.\-]+\.(?:apk|txt))$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default {

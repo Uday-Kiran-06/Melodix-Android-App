@@ -4,7 +4,7 @@ import { isDesktop } from './desktop';
 
 /**
  * Songs from the listener's Telegram chats. In the desktop app the main process serves each file
- * over its own neptune-tg: scheme (web/desktop/src/main/telegram/stream.ts), answering Range
+ * over its own melodix-tg: scheme (web/desktop/src/main/telegram/stream.ts), answering Range
  * requests while the file downloads. In the browser the web player's own Telegram fetches the
  * whole file (web/app/src/telegram), then hands it over as an object URL, so seeking works on a
  * file the browser has whole. Either way the player loads it like any other single audio file.
@@ -31,7 +31,7 @@ export async function telegramMedia(videoId: string, signal?: AbortSignal): Prom
   const unique = videoId.slice(TELEGRAM_PREFIX.length);
   const info = known.get(videoId);
   const format = info?.format ?? 'Audio';
-  if (isDesktop) return { url: `neptune-tg://media/${encodeURIComponent(unique)}`, mime: info?.mime ?? 'audio/mpeg', format };
+  if (isDesktop) return { url: `melodix-tg://media/${encodeURIComponent(unique)}`, mime: info?.mime ?? 'audio/mpeg', format };
   const media = await browserTelegramMedia(videoId, unique, signal);
   return { url: media.url, mime: info?.mime ?? (media.mime || 'audio/mpeg'), format };
 }

@@ -145,7 +145,7 @@ function buildStatus() {
     const wantsPlay = meant(s);
     const repeat: RepeatMode = s.repeat === 'all' || s.repeat === 'one' ? s.repeat : 'off';
     return {
-      app: 'neptune',
+      app: 'melodix',
       playing: !!s.playing,
       wantsPlay,
       loading: wantsPlay && !s.playing,
@@ -178,7 +178,7 @@ function buildStatus() {
   const durationSec = audio && Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (np?.durationSec ?? 0);
   const positionSec = audio && Number.isFinite(audio.currentTime) && audio.currentTime > 0 ? audio.currentTime : 0;
   return {
-    app: 'neptune',
+    app: 'melodix',
     playing: state.status === 'playing',
     wantsPlay: state.status === 'playing' || state.status === 'loading' || state.status === 'buffering',
     loading: state.status === 'loading' || state.status === 'buffering',

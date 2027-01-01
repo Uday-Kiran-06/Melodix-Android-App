@@ -13,7 +13,7 @@ import { afterAll, expect, it } from 'vitest';
  */
 
 const app = fileURLToPath(new URL('../..', import.meta.url));
-const out = mkdtempSync(join(tmpdir(), 'neptune-lazy-'));
+const out = mkdtempSync(join(tmpdir(), 'melodix-lazy-'));
 afterAll(() => rmSync(out, { recursive: true, force: true }));
 
 it('keeps Telegram out of the first load', { timeout: 180_000 }, async () => {

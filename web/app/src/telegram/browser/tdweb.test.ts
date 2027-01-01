@@ -26,9 +26,9 @@ function fakeTdweb(answer: (query: TdObject) => TdObject = () => ({ '@type': 'ok
 describe('the tdweb transport', () => {
   it('starts tdweb with its own database, without logs that could name what was typed', () => {
     const { Ctor, made } = fakeTdweb();
-    createTdwebTransport(Ctor, 'neptune-tdlib');
-    expect(made.options).toMatchObject({ instanceName: 'neptune-tdlib', useDatabase: true, jsLogVerbosityLevel: 'error', logVerbosityLevel: 0 });
-    expect(tdwebDatabases('neptune-tdlib')).toEqual(['neptune-tdlib', '/neptune-tdlib/dbfs']);
+    createTdwebTransport(Ctor, 'melodix-tdlib');
+    expect(made.options).toMatchObject({ instanceName: 'melodix-tdlib', useDatabase: true, jsLogVerbosityLevel: 'error', logVerbosityLevel: 0 });
+    expect(tdwebDatabases('melodix-tdlib')).toEqual(['melodix-tdlib', '/melodix-tdlib/dbfs']);
   });
 
   it.each([

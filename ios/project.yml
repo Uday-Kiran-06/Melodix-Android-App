@@ -39,7 +39,7 @@ targets:
     info:
       path: Melodix/Info.plist
       properties:
-        CFBundleDisplayName: NepTune
+        CFBundleDisplayName: Melodix
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}

@@ -12,8 +12,8 @@ import { infoOf, SONG_PREFIX, type TgTrack } from './store.ts';
 /** Where a song's saved cover is shown from; null when it has none. */
 export type ArtUrl = (t: TgTrack) => string | null;
 
-/** The desktop app's: covers served by its own neptune-tg: scheme (web/desktop/src/main/telegram/stream.ts). */
-export const artUrlOf: ArtUrl = (t) => (t.thumbArt ? `neptune-tg://art/${encodeURIComponent(t.uniqueId)}` : null);
+/** The desktop app's: covers served by its own melodix-tg: scheme (web/desktop/src/main/telegram/stream.ts). */
+export const artUrlOf: ArtUrl = (t) => (t.thumbArt ? `melodix-tg://art/${encodeURIComponent(t.uniqueId)}` : null);
 
 export function songOf(t: TgTrack, artUrl: ArtUrl = artUrlOf): TelegramSong {
   const info = infoOf(t);

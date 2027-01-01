@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { indexedDbBackend, BrowserSecrets, type SecretBackend } from './secrets';
-import { openNeptuneDb, StorageUnavailable } from './idb';
+import { openMelodixDb, StorageUnavailable } from './idb';
 
 /** IndexedDB as the store sees it, in memory: values are kept as given (structured clone keeps a CryptoKey a CryptoKey). */
 function memoryBackend(): SecretBackend & { data: Map<string, unknown> } {
@@ -84,7 +84,7 @@ describe('BrowserSecrets', () => {
     expect(globalThis.indexedDB).toBeUndefined();
     await expect(BrowserSecrets.open()).rejects.toBeInstanceOf(StorageUnavailable);
     const throwing = { open: () => { throw new DOMException('denied', 'SecurityError'); } } as unknown as IDBFactory;
-    await expect(openNeptuneDb(throwing)).rejects.toBeInstanceOf(StorageUnavailable);
+    await expect(openMelodixDb(throwing)).rejects.toBeInstanceOf(StorageUnavailable);
     await expect(BrowserSecrets.open({ backend: async () => { throw new Error('no'); } })).rejects.toBeInstanceOf(StorageUnavailable);
   });
 

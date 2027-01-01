@@ -208,14 +208,14 @@ export interface VaultInfo {
 export interface LastFmState {
   /** Whether there's a Last.fm application to sign in with: this build's own, or the listener's key and secret. */
   canSignIn: boolean;
-  /** Whether this build carries NepTune's own Last.fm application. */
+  /** Whether this build carries Melodix's own Last.fm application. */
   buildHasKeys: boolean;
   /** The listener's own application's API key (not its secret), or empty. */
   ownKey: string;
   signedIn: boolean;
   user: string | null;
   scrobbling: boolean;
-  /** Waiting for the listener to allow NepTune on last.fm, in their browser. */
+  /** Waiting for the listener to allow Melodix on last.fm, in their browser. */
   waiting: boolean;
   /** Scrobbles kept until Last.fm takes them. */
   queued: number;
@@ -279,7 +279,7 @@ export type TelegramStep =
   | { step: 'password'; hint: string }
   /** Scan [link] (tg://login?token=…) as a QR code in Telegram on a phone that's signed in. */
   | { step: 'qr'; link: string }
-  /** The number has no Telegram account; NepTune doesn't make one. */
+  /** The number has no Telegram account; Melodix doesn't make one. */
   | { step: 'no-account' }
   /** Telegram wants a step only its own apps can take (an email address, a purchase). */
   | { step: 'finish-in-telegram' }
@@ -375,7 +375,7 @@ export interface TelegramSong {
   artist: string;
   album: string | null;
   durationSec: number | null;
-  /** neptune-tg://art/… when Telegram has a cover for it. */
+  /** melodix-tg://art/… when Telegram has a cover for it. */
   artworkUrl: string | null;
   /** When the first copy was posted, in Unix seconds. */
   addedAt: number;
@@ -532,7 +532,7 @@ export interface BridgeMethods {
   'lastfm.cancelSignIn': { params: Record<string, never>; result: LastFmState };
   'lastfm.signOut': { params: Record<string, never>; result: LastFmState };
   'lastfm.setScrobbling': { params: { enabled: boolean }; result: LastFmState };
-  /** The listener's own Last.fm application, for a build without NepTune's; empty strings forget it. */
+  /** The listener's own Last.fm application, for a build without Melodix's; empty strings forget it. */
   'lastfm.setKeys': { params: { apiKey: string; secret: string }; result: LastFmState };
   /** A song started playing. */
   'lastfm.nowPlaying': { params: { track: LastFmTrack }; result: Record<string, never> };

@@ -36,7 +36,7 @@ export function TrayPopupSetting() {
   return (
     <Toggle
       label="Mini player from the tray icon"
-      detail="Clicking NepTune’s tray icon opens a small player above it. Right-click still shows the menu."
+      detail="Clicking Melodix’s tray icon opens a small player above it. Right-click still shows the menu."
       checked={prefs.popup}
       onChange={(on) => {
         setPrefs({ ...prefs, popup: on });

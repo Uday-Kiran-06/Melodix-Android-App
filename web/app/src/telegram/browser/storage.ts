@@ -4,7 +4,7 @@ import type { LibraryStorage, TgTrack } from '@melodix/shared/telegram/store';
 import { ART, KeyValue, LIBRARY } from './idb';
 
 /**
- * The library and the covers in the browser, in NepTune's IndexedDB database (idb.ts). Neither
+ * The library and the covers in the browser, in Melodix's IndexedDB database (idb.ts). Neither
  * signs in to anything: chat names, song names and pictures, as the desktop keeps them in files.
  */
 

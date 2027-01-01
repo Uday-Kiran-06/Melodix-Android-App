@@ -54,18 +54,18 @@ class UpdateCheckTest {
     @Test fun theWatchAppsApkIsNeverTheApkForThePhone() {
         val withWatch = Json.parseToJsonElement(
             """{"tag_name":"v1.3.0","assets":[
-              {"name":"NepTune-v1.3.0-arm64-v8a.apk","browser_download_url":"https://x/phone","size":1},
-              {"name":"NepTune-TV-v1.3.0.apk","browser_download_url":"https://x/tv","size":2},
-              {"name":"NepTune-Wear-v1.3.0.apk","browser_download_url":"https://x/watch","size":3}
+              {"name":"Melodix-v1.3.0-arm64-v8a.apk","browser_download_url":"https://x/phone","size":1},
+              {"name":"Melodix-TV-v1.3.0.apk","browser_download_url":"https://x/tv","size":2},
+              {"name":"Melodix-Wear-v1.3.0.apk","browser_download_url":"https://x/watch","size":3}
             ]}""",
         ).jsonObject
         val r = UpdateCheck.parse(withWatch, listOf("arm64-v8a", "armeabi-v7a"))!!
-        assertEquals("NepTune-v1.3.0-arm64-v8a.apk", r.apk?.name)
-        assertEquals("NepTune-Wear-v1.3.0.apk", r.watchApk?.name)
+        assertEquals("Melodix-v1.3.0-arm64-v8a.apk", r.apk?.name)
+        assertEquals("Melodix-Wear-v1.3.0.apk", r.watchApk?.name)
         assertEquals(null, UpdateCheck.parse(release, listOf("arm64-v8a"))?.watchApk)
         // A watch file named like a phone one is still the watch's.
         val odd = Json.parseToJsonElement(
-            """{"tag_name":"v1.3.0","assets":[{"name":"NepTune-Wear-v1.3.0-universal.apk","browser_download_url":"https://x/w","size":3}]}""",
+            """{"tag_name":"v1.3.0","assets":[{"name":"Melodix-Wear-v1.3.0-universal.apk","browser_download_url":"https://x/w","size":3}]}""",
         ).jsonObject
         assertEquals(null, UpdateCheck.parse(odd, listOf("arm64-v8a"))?.apk)
     }
@@ -78,8 +78,8 @@ class UpdateCheckTest {
         assertEquals("0.5.0", Updater.versionOf("Melodix-v0.5.0-arm64-v8a.apk"))
         assertEquals("0.4.10", Updater.versionOf("Melodix-v0.4.10-universal.apk"))
         assertEquals("1.2", Updater.versionOf("Melodix-v1.2-x86_64.apk"))
-        assertEquals("1.2.0", Updater.versionOf("NepTune-v1.2.0-arm64-v8a.apk"))
-        assertNull(Updater.versionOf("NepTune-TV-v1.2.0.apk"))
+        assertEquals("1.2.0", Updater.versionOf("Melodix-v1.2.0-arm64-v8a.apk"))
+        assertNull(Updater.versionOf("Melodix-TV-v1.2.0.apk"))
         assertNull(Updater.versionOf("Melodix-v0.5.0-arm64-v8a.apk.part"))
         assertNull(Updater.versionOf("notes.txt"))
     }

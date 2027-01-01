@@ -180,7 +180,7 @@ export class TelegramService {
     this.changed();
   }
 
-  /** Another copy of NepTune took TDLib's database over: this one stops, keeping everything for it. */
+  /** Another copy of Melodix took TDLib's database over: this one stops, keeping everything for it. */
   protected closedElsewhere(): void {
     this.stop();
     this.syncing = null;

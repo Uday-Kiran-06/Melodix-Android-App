@@ -20,7 +20,7 @@ import { settingsUi } from './settingsStyles';
 /**
  * Telegram in Settings (TelegramScreen on the phone), in the desktop app and in the browser: the
  * listener's own API ID and hash, signing in with a QR code or by phone, the chats music is read
- * from, and the cache. NepTune only reads: it never sends, marks anything read, or shows you
+ * from, and the cache. Melodix only reads: it never sends, marks anything read, or shows you
  * online. In the browser, Telegram's library (TDLib) is downloaded only once the keys are in.
  */
 
@@ -51,7 +51,7 @@ export default function TelegramSettingsPage() {
     <div className={settingsUi.centered}>
       <PageHeader title="Telegram" back={{ to: '/settings', label: 'Settings' }} />
       <div className={settingsUi.body}>
-        {has === null ? <PlainSkeleton /> : !has ? <p className={settingsUi.footer}>This version of NepTune doesn’t include Telegram.</p> : !info ? <PlainSkeleton /> : <Body info={info} />}
+        {has === null ? <PlainSkeleton /> : !has ? <p className={settingsUi.footer}>This version of Melodix doesn’t include Telegram.</p> : !info ? <PlainSkeleton /> : <Body info={info} />}
       </div>
     </div>
   );
@@ -177,7 +177,7 @@ function SignIn({ info }: { info: TelegramInfo }) {
               <span>{state.step === 'no-account' ? 'No Telegram account' : 'Finish in Telegram'}</span>
               <span className={settingsUi.rowDetail}>
                 {state.step === 'no-account'
-                  ? 'This number has no Telegram account. NepTune doesn’t make one: sign up in Telegram first.'
+                  ? 'This number has no Telegram account. Melodix doesn’t make one: sign up in Telegram first.'
                   : 'Telegram needs a step only its own apps can take. Sign in to Telegram there first, then come back.'}
               </span>
             </span>
@@ -263,7 +263,7 @@ function KeysForm({ busy, download }: { busy: boolean; download: TelegramInfo['d
         {isDesktop
           ? 'The keys are yours and stay on this computer, sealed by its keyring.'
           : 'The keys are yours and stay in this browser, encrypted with a key your browser keeps and won’t let out.'}{' '}
-        NepTune only reads your chats: it never sends anything, never marks anything read, and never shows you online.
+        Melodix only reads your chats: it never sends anything, never marks anything read, and never shows you online.
       </p>
     </>
   );
@@ -277,7 +277,7 @@ function QrStep({ link, busy }: { link: string; busy: boolean }) {
       <section className={settingsUi.group}>
         <div className="flex flex-col items-center gap-4 px-4 py-5">
           <div className="grid size-[208px] place-items-center rounded-[18px] bg-white p-3.5">
-            <div className="size-full [&>svg]:size-full" role="img" aria-label="QR code that signs NepTune in to Telegram" dangerouslySetInnerHTML={{ __html: qr }} />
+            <div className="size-full [&>svg]:size-full" role="img" aria-label="QR code that signs Melodix in to Telegram" dangerouslySetInnerHTML={{ __html: qr }} />
           </div>
           <p className="type-title-3-emphasized">Scan with Telegram</p>
           <p className="max-w-[44ch] text-center type-body text-secondary text-pretty">
@@ -430,7 +430,7 @@ function Sources({ info, onChoose }: { info: TelegramInfo; onChoose: () => void 
         <button className={settingsUi.inlineLink} onClick={() => act.mutate({ method: 'telegram.sync', full: true })} disabled={!!progress || !info.sources.length}>
           Read every chat again
         </button>{' '}
-        to drop songs deleted while NepTune was closed. Your songs are in <PrefetchLink to="/telegram" className={settingsUi.inlineLink}>Library › Telegram</PrefetchLink>.
+        to drop songs deleted while Melodix was closed. Your songs are in <PrefetchLink to="/telegram" className={settingsUi.inlineLink}>Library › Telegram</PrefetchLink>.
       </p>
     </>
   );
@@ -607,7 +607,7 @@ function VaultChoice({ info }: { info: TelegramInfo }) {
         <div className={settingsUi.row}>
           <span className={`${quietText} text-pretty`}>
             This computer has no keyring to seal your Telegram keys with. Keep them in a file only your user can read, or enter them again each time
-            NepTune starts?
+            Melodix starts?
           </span>
         </div>
         <div className={settingsUi.row}>

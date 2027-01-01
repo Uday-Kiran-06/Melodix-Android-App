@@ -123,7 +123,7 @@ internal object Mpris : MediaControls.Backend {
             "CanQuit" to Variant(false),
             "CanRaise" to Variant(true),
             "HasTrackList" to Variant(false),
-            "Identity" to Variant("NepTune"),
+            "Identity" to Variant("Melodix"),
             "DesktopEntry" to Variant("melodix"),
             "SupportedUriSchemes" to Variant(arrayOf("melodix")),
             "SupportedMimeTypes" to Variant(arrayOf<String>(), "as"),

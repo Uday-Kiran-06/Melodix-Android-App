@@ -26,7 +26,7 @@ export function fileStorage(file: string): LibraryStorage {
 
 const artFile = (uniqueId: string) => `${uniqueId.replace(/[^A-Za-z0-9_-]/g, '_')}-t.img`;
 
-/** Covers as files in the art folder, served by neptune-tg://art/ (stream.ts). */
+/** Covers as files in the art folder, served by melodix-tg://art/ (stream.ts). */
 function artFolder(dir: string): ArtStore {
   return {
     async save(uniqueId, bytes) {
@@ -47,7 +47,7 @@ function artFolder(dir: string): ArtStore {
 /**
  * Telegram as a music source in the desktop app (the phone app's Telegram.kt): the shared
  * service (@melodix/shared/telegram/service) with TDLib in the main process, its files under
- * userData/telegram, and songs streamed to the page over the neptune-tg: scheme as they download.
+ * userData/telegram, and songs streamed to the page over the melodix-tg: scheme as they download.
  * Read-only: see READ_ONLY_METHODS (tdjson.ts) for everything ever asked of Telegram.
  */
 export class Telegram extends TelegramService {
@@ -111,7 +111,7 @@ export class Telegram extends TelegramService {
     this.streamer = null;
   }
 
-  /** The neptune-tg: scheme's answers (stream.ts); 503 while Telegram isn't signed in. */
+  /** The melodix-tg: scheme's answers (stream.ts); 503 while Telegram isn't signed in. */
   handle(request: Request): Promise<Response> {
     if (!this.streamer) return Promise.resolve(new Response('Telegram isn’t signed in', { status: 503, headers: { 'access-control-allow-origin': this.origin } }));
     return this.streamer.handle(request);

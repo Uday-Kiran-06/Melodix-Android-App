@@ -8,15 +8,15 @@ import type { TelegramStore } from '@melodix/shared/telegram/store';
 import { fileLength, type TgFile } from '@melodix/shared/telegram/types';
 
 /**
- * The page plays Telegram songs from neptune-tg://media/<unique id>, a scheme the main process
+ * The page plays Telegram songs from melodix-tg://media/<unique id>, a scheme the main process
  * registers as privileged (standard, secure, streaming, CORS) and answers here; covers come
- * from neptune-tg://art/<unique id>. A request is answered with what TDLib has of the file, and
+ * from melodix-tg://art/<unique id>. A request is answered with what TDLib has of the file, and
  * a Range request (the media element's, for every seek) with that part, fetched from Telegram
  * as it's read: downloadFile from the offset asked, then readFilePart; a file already complete
  * is read from disk.
  */
 
-export const STREAM_SCHEME = 'neptune-tg';
+export const STREAM_SCHEME = 'melodix-tg';
 export { CHUNK, chunksOf, imageType, parseRange, rangeHeaders, type ByteRange } from '@melodix/shared/telegram/range';
 
 export interface StreamDeps {

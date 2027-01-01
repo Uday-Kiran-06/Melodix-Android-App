@@ -51,7 +51,7 @@ class ReplayShareTest {
         assertTrue(Regex("[A-Za-z0-9.-]+").matches(replayFileName(ReplayRange.MONTH, "top-song", at)))
     }
 
-    @Test fun fromAndroid10ThePictureGoesToPicturesNepTuneWithNoPermission() {
+    @Test fun fromAndroid10ThePictureGoesToPicturesMelodixWithNoPermission() {
         val values = ShareCard.pictureValues("Melodix-Replay-2026-summary-20261129-201502.png", 29)
         assertEquals("Melodix-Replay-2026-summary-20261129-201502.png", values.getAsString(MediaStore.Images.Media.DISPLAY_NAME))
         assertEquals("image/png", values.getAsString(MediaStore.Images.Media.MIME_TYPE))

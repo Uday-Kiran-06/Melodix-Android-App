@@ -116,7 +116,7 @@ What differs from TDLib's scripts:
   checked by hash, no install scripts) and then `npm run build`, with
   `--openssl-legacy-provider` on node 17+ for webpack 4.
 - `web/no-secret-chats.patch` changes one line of tdweb's worker: tdweb turns TDLib's secret chats
-  on together with its database, and TDLib then accepts new secret chats by itself. NepTune only
+  on together with its database, and TDLib then accepts new secret chats by itself. Melodix only
   reads, so they stay off. The build stops if the patch doesn't apply.
 
 The result goes to `third_party/tdlib/out-web` (not checked in): `tdweb.js`, its worker scripts and

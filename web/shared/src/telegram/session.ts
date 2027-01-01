@@ -30,7 +30,7 @@ export interface ClientHandle {
   client: TelegramClient;
   closed: Promise<void>;
   /**
-   * True when TDLib closed because another copy of NepTune took its database over (the web
+   * True when TDLib closed because another copy of Melodix took its database over (the web
    * player in a second tab): nothing is deleted then, and this one stops.
    */
   closedElsewhere?(): boolean;
@@ -280,11 +280,11 @@ export class TelegramSession {
     this.unsubscribe = null;
     this.connection = null;
     if (elsewhere) {
-      // Another copy of NepTune has the database now: everything stays as it is, for it.
-      console.info('[telegram] taken over by another NepTune window; stopped here');
+      // Another copy of Melodix has the database now: everything stays as it is, for it.
+      console.info('[telegram] taken over by another Melodix window; stopped here');
       this.leaving = 'none';
       this.onClosedElsewhere();
-      this.set({ step: 'unavailable', reason: 'Telegram is open in another NepTune tab or window. Close it, then reload this page to use Telegram here.' });
+      this.set({ step: 'unavailable', reason: 'Telegram is open in another Melodix tab or window. Close it, then reload this page to use Telegram here.' });
       return;
     }
     const leaving = this.leaving;

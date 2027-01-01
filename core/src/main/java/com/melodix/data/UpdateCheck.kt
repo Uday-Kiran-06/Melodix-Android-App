@@ -57,7 +57,7 @@ object UpdateCheck {
     private const val RECHECK_FOUND_MS = 20L * 60 * 1000
     /** The processors releases carry their own APK for; anything else gets the universal one. */
     private val BUILT_FOR = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-    private val WATCH_APK = Regex("""^(?:NepTune|Melodix)-Wear-.*\.apk$""")
+    private val WATCH_APK = Regex("""^(?:Melodix|Melodix)-Wear-.*\.apk$""")
     private val TAG_IN_URL = Regex("""/releases/tag/v?([0-9][0-9A-Za-z.\-]*)$""")
 
     /** One file attached to a release. */
@@ -71,7 +71,7 @@ object UpdateCheck {
         val apk: Asset?,
         /** SHA256SUMS.txt, when the release has one. */
         val sums: Asset?,
-        /** The watch app's APK (NepTune-Wear-vX.Y.Z.apk), when the release has one; the watch updates itself from it. */
+        /** The watch app's APK (Melodix-Wear-vX.Y.Z.apk), when the release has one; the watch updates itself from it. */
         val watchApk: Asset? = null,
     )
 

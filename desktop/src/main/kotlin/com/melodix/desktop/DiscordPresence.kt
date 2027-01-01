@@ -24,16 +24,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * "Listening to NepTune" on the listener's Discord profile, through the
+ * "Listening to Melodix" on the listener's Discord profile, through the
  * Discord app running on the same computer (its local RPC socket), the way
  * Discord means apps to do it. No account token is involved, and it works only
  * while the Discord app is open. Paused or stopped, the card comes down.
  *
  * Discord heads the card with the registered name of the application whose id
- * the handshake gives, so it has to be NepTune's own: the build's
+ * the handshake gives, so it has to be Melodix's own: the build's
  * (DISCORD_APP_ID) or one pasted in Settings. With neither, nothing is shown
  * rather than the card carrying another app's name. The card also names itself
- * NepTune, which a Discord that takes an activity's own name shows instead of
+ * Melodix, which a Discord that takes an activity's own name shows instead of
  * the registered one (and one that doesn't, ignores).
  */
 object DiscordPresence {
@@ -43,7 +43,7 @@ object DiscordPresence {
     private const val OP_FRAME = 1
     private const val OP_CLOSE = 2
     private const val RETRY_MS = 15_000L
-    private const val APP_NAME = "NepTune"
+    private const val APP_NAME = "Melodix"
     /** The app's mark, as the phone's card carries it. */
     internal const val LOGO_URL = "https://raw.githubusercontent.com/justshivv/Melodix/main/site/icon-512.png"
 
@@ -59,7 +59,7 @@ object DiscordPresence {
     /** An application id pasted in Settings, for a build without one of its own. */
     private val _ownAppId = MutableStateFlow(saved().optString("appId"))
     val ownAppId: StateFlow<String> = _ownAppId.asStateFlow()
-    /** Whether this build carries NepTune's Discord application. */
+    /** Whether this build carries Melodix's Discord application. */
     val buildHasApp: Boolean get() = com.melodix.core.BuildConfig.DISCORD_APP_ID.matches(APP_ID)
 
     /** The application the card goes out under, or null when there's none to use. */
@@ -79,7 +79,7 @@ object DiscordPresence {
 
     /**
      * How the card reads, as the web player sets it: the status line led by the song (or by
-     * NepTune), and its two buttons, each with the words the listener chose.
+     * Melodix), and its two buttons, each with the words the listener chose.
      */
     data class Card(
         val leadWithSong: Boolean = true,
@@ -230,7 +230,7 @@ object DiscordPresence {
                 buttons.put(JSONObject().put("label", button(card.listenLabel, "Listen on YouTube Music")).put("url", "https://music.youtube.com/watch?v=${song.videoId}"))
             }
             if (card.melodixButton) {
-                buttons.put(JSONObject().put("label", button(card.melodixLabel, "Visit NepTune")).put("url", com.melodix.data.config.RemoteConfig.current.tv))
+                buttons.put(JSONObject().put("label", button(card.melodixLabel, "Visit Melodix")).put("url", com.melodix.data.config.RemoteConfig.current.tv))
             }
             if (buttons.length() > 0) put("buttons", buttons)
         }

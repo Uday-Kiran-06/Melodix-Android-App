@@ -43,7 +43,7 @@ private fun KeyringChoice(onDismiss: () -> Unit) {
     ) {
         Column {
             Text(
-                "NepTune keeps your sign-ins (YouTube Music, Last.fm, Subsonic) and your list of add-ons, whose " +
+                "Melodix keeps your sign-ins (YouTube Music, Last.fm, Subsonic) and your list of add-ons, whose " +
                     "addresses can hold a password, encrypted with a key from your system's keyring, and none " +
                     "answered on this computer.",
                 style = PageType.cardLine, color = PageInk.grey,
@@ -51,14 +51,14 @@ private fun KeyringChoice(onDismiss: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             Text(
                 "You can keep them in files in your home folder that only your user can read, but they won't be " +
-                    "encrypted. Or keep them only until you quit NepTune: you'll sign in and add your add-ons " +
+                    "encrypted. Or keep them only until you quit Melodix: you'll sign in and add your add-ons " +
                     "again next time.",
                 style = PageType.cardLine, color = PageInk.grey,
             )
             if (com.sun.jna.Platform.isLinux()) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Installing GNOME Keyring or KWallet and starting NepTune again keeps them encrypted.",
+                    "Installing GNOME Keyring or KWallet and starting Melodix again keeps them encrypted.",
                     style = PageType.cardLine, color = PageInk.grey,
                 )
             }
@@ -102,7 +102,7 @@ internal fun UpdateBanner(modifier: Modifier = Modifier, onOpen: () -> Unit) {
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
     ) {
-        Text("NepTune ${f.version} is out", style = PageType.cardLine, color = PageInk.text)
+        Text("Melodix ${f.version} is out", style = PageType.cardLine, color = PageInk.text)
         PageButton("See update", primary = true) { onOpen() }
         androidx.compose.material3.IconButton(onClick = { Updates.dismiss(f.version) }) {
             androidx.compose.material3.Icon(Glyph.Close, "Not now", tint = inkSecondary())
@@ -128,10 +128,10 @@ internal fun UpdateAndUsageRows() {
     val notes = f?.notes?.takeIf { it.isNotBlank() }
     val status = when {
         checking -> "Checking…"
-        f != null -> "NepTune ${f.version} is out. You have $current."
-        failed -> "Couldn't reach GitHub. You have NepTune $current."
+        f != null -> "Melodix ${f.version} is out. You have $current."
+        failed -> "Couldn't reach GitHub. You have Melodix $current."
         checked > 0 -> "You have the latest version, $current."
-        else -> "You have NepTune $current."
+        else -> "You have Melodix $current."
     }
     SettingRow(
         "Updates",
@@ -144,7 +144,7 @@ internal fun UpdateAndUsageRows() {
     if (f != null) UpdateSteps(f)
     ToggleRow(
         "Check automatically",
-        "When NepTune starts, at most every 6 hours. Nothing is downloaded until you ask.",
+        "When Melodix starts, at most every 6 hours. Nothing is downloaded until you ask.",
         enabled, Updates::setEnabled,
     )
     ToggleRow(
@@ -185,8 +185,8 @@ private fun UpdateSteps(found: Updates.Found) {
         is UpdateInstaller.Step.Ready -> {
             NoteRow(
                 when (now.kind) {
-                    UpdateFiles.Kind.WINDOWS_SETUP -> "Downloaded and checked. NepTune closes while the installer runs."
-                    UpdateFiles.Kind.APPIMAGE -> "Downloaded and checked. NepTune restarts on the new version."
+                    UpdateFiles.Kind.WINDOWS_SETUP -> "Downloaded and checked. Melodix closes while the installer runs."
+                    UpdateFiles.Kind.APPIMAGE -> "Downloaded and checked. Melodix restarts on the new version."
                     UpdateFiles.Kind.MAC_DMG -> "Downloaded and checked. The disk image opens for you to drag the app into Applications."
                     UpdateFiles.Kind.DEB, UpdateFiles.Kind.RPM -> "Downloaded and checked. It opens in your system's software installer."
                 },

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import worker from "./worker.mjs";
 
 const LINK = "0123456789abcdef0123456789abcdef";
-const NAME = "NepTune-v1.3.0-beta.1-arm64-v8a.apk";
+const NAME = "Melodix-v1.3.0-beta.1-arm64-v8a.apk";
 const DATA = new TextEncoder().encode("apk bytes here");
 
 function bucket(uploaded = new Date()) {
