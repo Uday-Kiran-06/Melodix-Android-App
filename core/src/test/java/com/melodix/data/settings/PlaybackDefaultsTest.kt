@@ -9,7 +9,7 @@ class PlaybackDefaultsTest {
         val pb = PlaybackSettings()
         assertTrue(pb.autoplay)
         assertFalse(pb.skipSilence)
-        assertFalse(pb.sponsorBlock)
+        assertTrue(pb.sponsorBlock)
     }
 
     @Test fun choicesSavedUnderTheOldNamesAreSetOnce() {
@@ -18,7 +18,7 @@ class PlaybackDefaultsTest {
         val pb = AppSettings.json.decodeFromString(PlaybackSettings.serializer(), saved)
         assertTrue(pb.autoplay)
         assertFalse(pb.skipSilence)
-        assertFalse(pb.sponsorBlock)
+        assertTrue(pb.sponsorBlock)
     }
 
     @Test fun choicesMadeAfterAreKept() {

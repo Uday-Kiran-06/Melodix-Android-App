@@ -904,11 +904,11 @@ data class PlaybackSettings(
     /** Play again when another app (a Reel, a Short) that took the sound stops (see ResumeAfterOthers). */
     val resumeAfterOtherApps: Boolean = false,
     /**
-     * Skip the non-music parts of music videos, from SponsorBlock. Off by default, and saved
-     * under a new name so it goes off once for everyone.
+     * Skip the non-music parts of music videos, from SponsorBlock. On by default, and saved
+     * under a new name so it goes on once for everyone.
      */
     @SerialName("skipNonMusicOff")
-    val sponsorBlock: Boolean = false,
+    val sponsorBlock: Boolean = true,
     /** SponsorBlock categories to skip, by API name. */
     val sponsorBlockCategories: Set<String> = DEFAULT_SPONSORBLOCK_CATEGORIES,
 )
