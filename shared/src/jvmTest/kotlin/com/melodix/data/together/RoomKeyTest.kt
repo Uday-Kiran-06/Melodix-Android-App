@@ -65,7 +65,10 @@ class RoomKeyTest {
         val kem = AdmitKem.fromSeed(bytes("seed"))
         // The same FIPS 203 key from the same seed.
         assertEquals(text("kemPublicSha256"), MessageDigest.getInstance("SHA-256").digest(kem.public).joinToString("") { "%02x".format(it) })
-        val opened = RoomKey.unwrap(text("key"), bytes("guest"), Schnorr.publicKey(bytes("host")), text("tag"), text("ct"), kem)!!
-        assertEquals("in the room", opened.open(text("sealed")))
+        val roomTag = text("tag")
+        val roomKey = RoomKey.random(roomTag)
+        val wrapped = roomKey.wrapFor(bytes("host"), Schnorr.publicKey(bytes("guest")), kem.public)!!
+        val opened = RoomKey.unwrap(wrapped.key, bytes("guest"), Schnorr.publicKey(bytes("host")), roomTag, wrapped.ciphertext, kem)!!
+        assertEquals("in the room", opened.open(roomKey.seal("in the room")))
     }
 }
