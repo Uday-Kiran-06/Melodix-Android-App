@@ -1,9 +1,18 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { isDesktop, onDesktopCommand, trayPopupHost } from '@/desktop/desktop';
+import { useLocalApiBridgeHandler } from '@/desktop/localApi';
+import { TrayPopupFeed } from '@/desktop/popup/useTrayPopupFeed';
+import { PhoneSignInDialog } from '@/desktop/PhoneSignIn';
+import { usePlayer } from '@/state/player';
 import { lazyRecovering } from '@/lib/staleBuild';
 import { Toaster } from '@/components/Toast';
 import '@/together/room';
 import { useDiscordPresence } from '@/playback/discordPresence';
+import { useLastFmScrobbler } from '@/desktop/lastfm';
+import { useTelegramQueueReporter } from '@/desktop/telegram';
+import { useUpdateAnnouncer } from '@/desktop/updates';
 import { startHistoryReporting } from '@/playback/historyReporting';
+import { startListenLearning } from '@/playback/listens';
 import { Outlet, useLocation, useNavigationType } from 'react-router';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { config } from '@/config';
@@ -24,9 +33,12 @@ import { Appearance } from './Appearance';
 import { MobileDock } from './MobileDock';
 import { RoomNotice } from './RoomNotice';
 import { AccountSyncAsk } from './AccountSyncAsk';
+import { SettingsOfferAsk } from './SettingsOfferAsk';
+import { ConnectKnocks } from './ConnectKnocks';
 import { initConnect } from '@/connect/connect';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { Sidebar } from './Sidebar';
+import { TitleBar } from './TitleBar';
 
 const mobile = isMobileBrowser();
 
@@ -121,10 +133,16 @@ export function AppShell() {
   useKeyboardShortcuts();
   useNowPlayingTitle();
   useDiscordPresence();
+  useLastFmScrobbler();
+  useTelegramQueueReporter();
+  useUpdateAnnouncer();
+  useLocalApiBridgeHandler();
   usePageScroll();
   const edge = useScrollEdge();
   // Plays into the account's YouTube Music history (Settings › Share Listening Activity).
   useEffect(() => startHistoryReporting(), []);
+  // How each song ends (let play, skipped) teaches the queue's choices, kept in this browser (reco/).
+  useEffect(() => startListenLearning(), []);
   // Connect: this browser among the person's own devices (Settings › Your devices).
   useEffect(() => initConnect(), []);
   // The sources the owner publishes ("Added by admin"), folded into the listener's list.
@@ -134,6 +152,17 @@ export function AppShell() {
     document.addEventListener('visibilitychange', refresh);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
   }, []);
+  // The desktop app's tray menu: play/pause, next and previous, as the player's own buttons do.
+  useEffect(
+    () =>
+      onDesktopCommand((command) => {
+        const player = usePlayer.getState();
+        if (command === 'play-pause') player.togglePlay();
+        else if (command === 'next') player.next();
+        else player.previous();
+      }),
+    [],
+  );
   const extension = useExtension();
   // Locked behind the setup popup until the extension is in and allowed.
   const { locked, gate } = useAllowGate();
@@ -163,8 +192,8 @@ export function AppShell() {
   if (mobile) {
     banner = (
       <Banner
-        title="OpenTune is better in the app."
-        detail="Phone browsers can’t run the OpenTune extension. The Android app has everything."
+        title="NepTune is better in the app."
+        detail="Phone browsers can’t run the NepTune extension. The Android app has everything."
         action={
           <a className={bannerButtonClass} href={config.androidAppUrl} target="_blank" rel="noreferrer">
             Get the App
@@ -175,7 +204,7 @@ export function AppShell() {
   } else if (extension.state === 'missing' && !bannerDismissed && !locked) {
     banner = (
       <Banner
-        title="Play YouTube Music with the OpenTune extension."
+        title="Play YouTube Music with the NepTune extension."
         detail="Playback, YouTube Music sign-in, Spotify and Discord need the extension. Addons and lyrics work without it."
         action={
           <PrefetchLink className={bannerButtonClass} to="/extension">
@@ -196,7 +225,7 @@ export function AppShell() {
         detail={
           discord
             ? 'Talk to other listeners, swap add-ons, report bugs and hear about new features first.'
-            : 'OpenTune is free and open source. A star on GitHub helps more listeners find it.'
+            : 'NepTune is free and open source. A star on GitHub helps more listeners find it.'
         }
         action={
           <span className="flex items-center gap-3">
@@ -218,12 +247,14 @@ export function AppShell() {
       {/* The side panel slides in from beyond the right edge; never let it scroll the page. */}
       <div className="relative min-h-0 overflow-hidden">
         <Appearance />
+        {/* The desktop app's tray mini player: the player's state for it while it's open. */}
+        {trayPopupHost() && <TrayPopupFeed />}
         <Sidebar />
         <MobileTopBar />
         {/* The page scrolls under the fixed sidebar and the floating player. */}
         <main
           id="scrollable-page"
-          className="absolute inset-0 overflow-x-hidden overflow-y-auto pl-(--web-navigation-width) [scrollbar-gutter:stable] data-tint:bg-(--page-tint) data-tint:transition-[background-color] data-tint:duration-300 data-tint:ease-in max-sm:pt-(--mobile-top-bar-height) max-sm:pl-0"
+          className="absolute inset-0 overflow-x-hidden overflow-y-auto pt-(--title-bar-height) pl-(--web-navigation-width) [scrollbar-gutter:stable] data-tint:bg-(--page-tint) data-tint:transition-[background-color] data-tint:duration-300 data-tint:ease-in max-sm:pt-[calc(var(--mobile-top-bar-height)+var(--title-bar-height))] max-sm:pl-0"
         >
           {/* Clears the floating pill: its height, its offset, and some air. */}
           <div data-shift="page" className="min-h-full pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+40px)]">
@@ -241,6 +272,7 @@ export function AppShell() {
         <RoomNotice />
         <Toaster />
         <ShortcutsHelp />
+        <TitleBar />
       </div>
       {banner}
       {(fullScreen || playerUp) && (
@@ -248,7 +280,14 @@ export function AppShell() {
           <FullScreenPlayer closing={!fullScreen} onClosed={() => setPlayerUp(false)} />
         </Suspense>
       )}
-      {gate ?? <AccountSyncAsk />}
+      {gate ?? (
+        <>
+          <AccountSyncAsk />
+          <SettingsOfferAsk />
+          <ConnectKnocks />
+        </>
+      )}
+      {isDesktop && <PhoneSignInDialog />}
     </div>
   );
 }

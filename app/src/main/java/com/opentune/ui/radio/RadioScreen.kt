@@ -1,5 +1,7 @@
 package com.opentune.ui.radio
 
+import com.opentune.ui.theme.AppShapes
+
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,15 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.LocationOff
-import androidx.compose.material.icons.rounded.NearMe
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import com.opentune.ui.theme.Icon
@@ -71,6 +64,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import com.opentune.ui.theme.AppIcons
 
 /** What the list under the chips shows. */
 private sealed interface RadioView {
@@ -122,6 +118,13 @@ fun RadioScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () 
         attempt++
     }
 
+    // Back from the app's settings with location allowed, or from turning location on: look
+    // again, rather than keep saying it's off.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        val n = near
+        if ((n is Near.NeedsPermission && ApproxLocation.granted(context)) || (n == Near.LocationOff && ApproxLocation.enabled(context))) attempt++
+        onPauseOrDispose { }
+    }
     LaunchedEffect(query, view, attempt) {
         if (query.isNotBlank() || view != RadioView.NearYou) return@LaunchedEffect
         near = when {
@@ -170,9 +173,14 @@ fun RadioScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () 
         }
     }
 
-    fun play(station: Radio.Station) {
+    // The whole list being shown goes in the queue, starting at the station tapped,
+    // so the player's next and previous buttons move between stations.
+    fun play(list: List<Radio.Station>, station: Radio.Station) {
+        val stations = list.distinctBy { it.uuid }.ifEmpty { listOf(station) }
+        val start = stations.indexOfFirst { it.uuid == station.uuid }.coerceAtLeast(0)
+        Radio.queue(stations)
         Radio.played(station)
-        actions.playAll(listOf(station.toSong()), 0, false, "Radio")
+        actions.playAll(stations.map { it.toSong() }, start, false, "Radio")
     }
 
     if (adding) {
@@ -195,9 +203,9 @@ fun RadioScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () 
                 onValueChange = { query = it },
                 singleLine = true,
                 placeholder = { Text("Search 50,000 stations") },
-                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Clear") } },
-                shape = RoundedCornerShape(20.dp),
+                leadingIcon = { Icon(ImageVector.vectorResource(AppIcons.Search), null) },
+                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(ImageVector.vectorResource(AppIcons.Close), "Clear") } },
+                shape = AppShapes.large,
                 colors = TextFieldDefaults.colors(
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
@@ -219,7 +227,7 @@ fun RadioScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () 
                             view == RadioView.NearYou,
                             { view = RadioView.NearYou },
                             { Text("Near you") },
-                            leadingIcon = { Icon(Icons.Rounded.NearMe, null, Modifier.size(18.dp)) },
+                            leadingIcon = { Icon(ImageVector.vectorResource(AppIcons.NearMe), null, Modifier.size(18.dp)) },
                         )
                     }
                     if (countryName != null) item { FilterChip(view == RadioView.Country, { view = RadioView.Country }, { Text(countryName) }) }
@@ -235,19 +243,19 @@ fun RadioScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () 
             if (favourites.isEmpty() && recent.isEmpty()) {
                 item {
                     MessageState(
-                        Icons.Rounded.Radio,
+                        ImageVector.vectorResource(AppIcons.Radio),
                         "No favourite stations yet",
                         message = "Tap the heart on a station to keep it here.",
                     )
                 }
             }
             if (favourites.isNotEmpty()) {
-                items(favourites, key = { "f:${it.uuid}" }) { StationRow(it, actions.currentVideoId == it.id, ::play) }
+                items(favourites, key = { "f:${it.uuid}" }) { StationRow(it, actions.currentVideoId == it.id, { s -> play(favourites, s) }) }
             }
             val others = recent.filterNot { r -> favourites.any { it.uuid == r.uuid } }
             if (others.isNotEmpty()) {
                 item { SectionHeader("Recently played") }
-                items(others, key = { "r:${it.uuid}" }) { StationRow(it, actions.currentVideoId == it.id, ::play) }
+                items(others, key = { "r:${it.uuid}" }) { StationRow(it, actions.currentVideoId == it.id, { s -> play(others, s) }) }
             }
             item { MissingStation(onAdd = { adding = true }, onSuggest = suggest) }
         } else if (query.isBlank() && view == RadioView.NearYou) {
@@ -266,7 +274,7 @@ fun RadioScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () 
                 }
                 Near.LocationOff -> item {
                     MessageState(
-                        Icons.Rounded.LocationOff,
+                        ImageVector.vectorResource(AppIcons.LocationOff),
                         "Location is off",
                         message = "Turn on location to find stations around you.",
                         action = {
@@ -289,7 +297,7 @@ fun RadioScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () 
                 }
                 Near.NoFix -> item {
                     MessageState(
-                        Icons.Rounded.LocationOff,
+                        ImageVector.vectorResource(AppIcons.LocationOff),
                         "Couldn't find where you are",
                         message = "Your phone didn't give a location in time.",
                         action = {
@@ -302,10 +310,11 @@ fun RadioScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () 
                 }
                 is Near.Failed -> item { ErrorState(n.message, onRetry = { attempt++ }) }
                 is Near.Done -> {
+                    val around = n.stations.map { it.station } + n.area
                     if (n.stations.isEmpty() && n.area.isEmpty()) {
                         item {
                             MessageState(
-                                Icons.Rounded.Radio,
+                                ImageVector.vectorResource(AppIcons.Radio),
                                 "No stations listed near you",
                                 message = "Radio Browser has no stations for this area yet.",
                                 action = toCountry?.let { { OutlinedButton(onClick = it) { Text(com.opentune.i18n.Tr.f("Stations in {0}", countryName)) } } },
@@ -316,13 +325,13 @@ fun RadioScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () 
                         val reach = Radio.formatDistance(n.stations.maxOf { it.distanceKm }).removePrefix("Under ")
                         item { SectionHeader("Live near you", subtitle = com.opentune.i18n.Tr.f("{0} stations within {1}", n.stations.size, reach)) }
                         items(n.stations, key = { "n:${it.station.uuid}" }) {
-                            StationRow(it.station, actions.currentVideoId == it.station.id, ::play, details = it.station.nearbyDetails(it.distanceKm))
+                            StationRow(it.station, actions.currentVideoId == it.station.id, { s -> play(around, s) }, details = it.station.nearbyDetails(it.distanceKm))
                         }
                     }
                     if (n.area.isNotEmpty()) {
                         item { SectionHeader(n.areaName?.let { com.opentune.i18n.Tr.f("More in {0}", it) } ?: com.opentune.i18n.Tr.t("More around you"), subtitle = "Listed for your area, without a map location") }
                         items(n.area, key = { "a:${it.uuid}" }) {
-                            StationRow(it, actions.currentVideoId == it.id, ::play, details = it.nearbyDetails(null))
+                            StationRow(it, actions.currentVideoId == it.id, { s -> play(around, s) }, details = it.nearbyDetails(null))
                         }
                     }
                     item { MissingStation(onAdd = { adding = true }, onSuggest = suggest) }
@@ -333,8 +342,8 @@ fun RadioScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () 
                 Load.Loading -> items(8) { com.opentune.ui.components.SongRowPlaceholder() }
                 is Load.Failed -> item { ErrorState(l.message, onRetry = { attempt++ }) }
                 is Load.Done -> {
-                    if (l.stations.isEmpty()) item { MessageState(Icons.Rounded.Radio, "No stations found") }
-                    items(l.stations, key = { it.uuid }) { StationRow(it, actions.currentVideoId == it.id, ::play) }
+                    if (l.stations.isEmpty()) item { MessageState(ImageVector.vectorResource(AppIcons.Radio), "No stations found") }
+                    items(l.stations, key = { it.uuid }) { StationRow(it, actions.currentVideoId == it.id, { s -> play(l.stations, s) }) }
                 }
             }
         }
@@ -357,7 +366,7 @@ internal fun StationRow(station: Radio.Station, playing: Boolean, onPlay: (Radio
         Modifier.fillMaxWidth().clickable { onPlay(station) }.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(station.favicon, Modifier.size(52.dp), RoundedCornerShape(12.dp), placeholder = Icons.Rounded.Radio)
+        Artwork(station.favicon, Modifier.size(52.dp), AppShapes.small, placeholder = ImageVector.vectorResource(AppIcons.Radio))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -378,7 +387,7 @@ internal fun StationRow(station: Radio.Station, playing: Boolean, onPlay: (Radio
         }
         IconButton(onClick = { Radio.setFavourite(station, !favourite) }) {
             Icon(
-                if (favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                if (favourite) ImageVector.vectorResource(AppIcons.Favorite) else ImageVector.vectorResource(AppIcons.FavoriteBorder),
                 if (favourite) "Remove from favourites" else "Add to favourites",
                 tint = if (favourite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -396,7 +405,7 @@ internal fun NearbyPrompt(
     onCountry: (() -> Unit)?,
 ) {
     MessageState(
-        Icons.Rounded.NearMe,
+        ImageVector.vectorResource(AppIcons.NearMe),
         "Radio stations near you",
         message = if (refused) {
             "Location access is turned off for Melodix. You can allow approximate location in the app's settings."
@@ -421,7 +430,7 @@ internal fun MissingStation(onAdd: () -> Unit, onSuggest: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer, AppShapes.large)
             .padding(20.dp),
     ) {
         Text("Can't find a station?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -435,7 +444,7 @@ internal fun MissingStation(onAdd: () -> Unit, onSuggest: () -> Unit) {
         Spacer(Modifier.size(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onAdd) {
-                Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                Icon(ImageVector.vectorResource(AppIcons.Add), null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Add a stream")
             }

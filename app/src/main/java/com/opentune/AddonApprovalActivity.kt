@@ -54,5 +54,5 @@ class AddonApprovalActivity : ComponentActivity() {
     }
 }
 
-/** The origin OpenTune for computers pairs under (services/lossless-addon/auth.mjs). */
+/** The origin Melodix for computers pairs under (services/lossless-addon/auth.mjs). */
 private const val DESKTOP_ORIGIN = "opentune-desktop://app"

@@ -37,6 +37,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -63,6 +65,11 @@ object InnerTubeXResolver {
         /** InnerTubeX's catalog id for the exact client variant; what exclusions key on. */
         val profileId: String,
         val headers: Map<String, String>,
+        /** A video's picture size, 0 when unknown or for audio. */
+        val width: Int = 0,
+        val height: Int = 0,
+        /** The picture heights the video is offered at, for the quality list. */
+        val availableHeights: List<Int> = emptyList(),
     )
 
     private var prefs: SharedPreferences? = null
@@ -75,9 +82,28 @@ object InnerTubeXResolver {
         prefs = app.getSharedPreferences("innertubex_player_config", Context.MODE_PRIVATE)
         poTokens = PoTokenGenerator(app)
         playerDir = File(app.filesDir, "innertubex_players").apply { mkdirs() }
+        quietCipher()
         scope.launch {
             cipherService.setPreprocessedPlayerCache(::readPlayer, ::writePlayer)
-            warm(WARM_DELAY_MS)
+            // The player's URL, signature timestamp, client version and locale, kept across
+            // launches (no visitor data, cookies or tokens) so a cold start doesn't look them up again.
+            extractor.setPlayerBootstrapCache(
+                { prefs?.getString(BOOTSTRAP_KEY, null) },
+                { value -> prefs?.edit { putString(BOOTSTRAP_KEY, value) } },
+            )
+            // Not in a process started only for a background job: the BotGuard WebView is heavy.
+            com.opentune.data.AppInUse.started.first { it }
+            // Android's WebView itself, loaded here on a thread of its own: left to the first
+            // WebView, that's done on the main thread, and right after an install it takes longest.
+            // On a new install that's a quiet moment of the welcome, and the rest waits for Home.
+            val fresh = com.opentune.data.settings.AppSettings.ui.value.welcome == com.opentune.data.settings.WelcomeState.DUE
+            com.opentune.data.Welcome.awaitQuiet()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                delay(WARM_DELAY_MS / 2)
+                runCatching { android.webkit.WebSettings.getDefaultUserAgent(app) }
+            }
+            com.opentune.data.Welcome.awaitDone()
+            warm(if (fresh) FRESH_WARM_DELAY_MS else WARM_DELAY_MS / 2)
         }
     }
 
@@ -88,7 +114,7 @@ object InnerTubeXResolver {
      */
     private fun warm(delayMs: Long) {
         warmup?.cancel()
-        warmup = scope.launch {
+        warmup = scope.launch(Warming) {
             delay(delayMs)
             val start = SystemClock.elapsedRealtime()
             runCatching {
@@ -198,6 +224,59 @@ object InnerTubeXResolver {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** Marks the warm-up's coroutines, so the cipher work they start goes to [quietDispatcher]'s lower threads. */
+    private object Warming : kotlin.coroutines.AbstractCoroutineContextElement(Key) {
+        object Key : kotlin.coroutines.CoroutineContext.Key<Warming>
+    }
+
+    /** Two threads at Linux priority [nice], let go after a while with nothing to do. */
+    private fun cipherThreads(name: String, nice: Int): java.util.concurrent.ThreadPoolExecutor {
+        val made = java.util.concurrent.atomic.AtomicInteger()
+        return java.util.concurrent.ThreadPoolExecutor(
+            2, 2, 30, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue(),
+        ) { work ->
+            Thread({
+                // Set from inside the thread: Java's priorities can't say it (4 is already nice 10).
+                runCatching { android.os.Process.setThreadPriority(nice) }
+                work.run()
+            }, "$name-${made.incrementAndGet()}").apply { isDaemon = true }
+        }.apply { allowCoreThreadTimeOut(true) }
+    }
+
+    /**
+     * Where InnerTubeX's cipher work runs: seconds of JavaScript on a slow phone, that took the
+     * CPU the screen and the sound needed on `Dispatchers.Default`. The song just tapped is
+     * solved on threads of their own at normal priority. The warm-up after launch ([Warming])
+     * gets threads at nice 9: below the screen's, but not 10 or more, where Android moves a thread
+     * into the background group (a few little cores on a CPU quota), so a tap that waits on the
+     * warm-up's solve isn't stuck behind a throttled thread.
+     */
+    private val quietDispatcher by lazy {
+        val now = cipherThreads("InnerTubeX-cipher", android.os.Process.THREAD_PRIORITY_DEFAULT)
+        val warm = cipherThreads("InnerTubeX-warm", 9)
+        object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+                (if (context[Warming.Key] != null) warm else now).execute(block)
+            }
+        }
+    }
+
+    /**
+     * InnerTubeX 0.14 runs its cipher work on `Dispatchers.Default` at normal priority and
+     * offers no way to choose. It reads that dispatcher from a private static field each
+     * time, so the field is pointed at [quietDispatcher]. Should a later version move or
+     * rename it, nothing breaks: the work just stays where it was.
+     */
+    private fun quietCipher() {
+        runCatching {
+            val holder = Class.forName(CIPHER_DISPATCHER_HOLDER)
+            val field = holder.getDeclaredField(CIPHER_DISPATCHER_FIELD).apply { isAccessible = true }
+            field.set(null, quietDispatcher)
+            check(field.get(null) === quietDispatcher) { "not replaced" }
+        }.onSuccess { TrackLog.d(TAG, "cipher work runs on its own threads, the warm-up's lower") }
+            .onFailure { TrackLog.w(TAG, "cipher work stays on Dispatchers.Default: $it") }
+    }
+
     /** What each minted URL was, so its fetch can be dressed and its refusal attributed. */
     private val minted = ConcurrentHashMap<String, Extracted>()
 
@@ -247,6 +326,51 @@ object InnerTubeXResolver {
         return extracted
     }
 
+    /**
+     * The video side of an extraction: the track's music-video stream, minted
+     * by the same PoToken-backed clients as the audio. Null when the chosen
+     * client offers the track no plain-HTTPS video.
+     */
+    suspend fun extractVideo(
+        videoId: String,
+        skipClients: Set<String> = emptySet(),
+        /** The tallest picture wanted, in pixels; null for no limit. */
+        maxHeight: Int? = null,
+    ): Extracted? {
+        if (prefs == null) return null
+        bindSession()
+        val stream = extractor.extract(
+            videoId = videoId,
+            // wantVideo is the whole point of this ask: without it the
+            // extractor runs audio-only and the stream it returns has no
+            // videoUrl, so this function could only ever answer null (the
+            // 2026-11-21 device log shows 27 extractions, all wantVideo=false).
+            hints = ContentHints(wantVideo = true, maxVideoHeight = maxHeight)
+                .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
+            excludedClients = excludedFor(videoId) + skipClients,
+            audioQuality = AudioQuality.AUTO,
+            clientPlaybackNonce = generateClientPlaybackNonce(),
+        ) ?: return null
+        val url = stream.videoUrl?.takeIf { it.isNotBlank() } ?: return null
+        val mime = stream.videoMimeType.orEmpty()
+        val extracted = Extracted(
+            videoId = videoId,
+            url = url,
+            kbps = (stream.videoBitrate ?: 0) / 1000,
+            mimeType = if (stream.videoCodecs.isNullOrBlank()) mime else "$mime; codecs=\"${stream.videoCodecs}\"",
+            loudnessDb = null,
+            clientName = stream.clientName,
+            profileId = stream.profileId,
+            headers = stream.headers,
+            width = stream.videoWidth ?: 0,
+            height = stream.videoHeight ?: 0,
+            availableHeights = stream.availableVideoHeights.orEmpty(),
+        )
+        if (minted.size >= MAX_REMEMBERED) minted.clear()
+        minted[extracted.url] = extracted
+        return extracted
+    }
+
     /** Headers the media fetch for [url] must carry, when InnerTubeX minted it. */
     fun headersFor(url: String): Map<String, String>? = minted[url]?.headers
 
@@ -288,5 +412,10 @@ object InnerTubeXResolver {
     private const val EXCLUDE_MS = 10 * 60 * 1000L
     private const val MAX_REMEMBERED = 64
     private const val WARM_DELAY_MS = 2_000L
+    /** After the welcome: Home is loading for the first time, on code that isn't compiled yet. */
+    private const val FRESH_WARM_DELAY_MS = 5_000L
+    private const val BOOTSTRAP_KEY = "player_bootstrap"
+    private const val CIPHER_DISPATCHER_HOLDER = "com.metrolist.innertubex.cipher.CipherDispatcher_jvmKt"
+    private const val CIPHER_DISPATCHER_FIELD = "cipherDispatcher"
     private const val KEPT_PLAYERS = 3
 }

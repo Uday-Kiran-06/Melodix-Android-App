@@ -15,18 +15,30 @@ on:
   push:
     tags: ["v*"]
     branches: [main]
+  # Run on main, it releases main's versionName (used by discord-milestone.yml).
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  tdlib:
+    if: ${{ !contains(github.event.head_commit.message, '[skip deploy]') }}
+    uses: ./.github/workflows/tdlib.yml
+
   release:
     # Merge-only commits can keep validation running without publishing.
     if: ${{ !contains(github.event.head_commit.message, '[skip deploy]') }}
+    needs: tdlib
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      # TDLib, built from pinned sources and cached (tdlib.yml); the phone APK won't build without it.
+      - uses: actions/download-artifact@v4
+        with:
+          name: tdlib-android
+          path: third_party/tdlib/out
 
       # Which release this is, and whether it already exists (then the rest is skipped).
       - name: Version
@@ -81,7 +93,7 @@ jobs:
           OPENTUNE_KEYSTORE_PASSWORD: ${{ secrets.OPENTUNE_KEYSTORE_PASSWORD }}
           OPENTUNE_KEY_ALIAS: ${{ secrets.OPENTUNE_KEY_ALIAS }}
           OPENTUNE_KEY_PASSWORD: ${{ secrets.OPENTUNE_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon :core:testDebugUnitTest :app:testDebugUnitTest :app:assembleRelease -PuniversalOnly=true
+        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" :core:testDebugUnitTest :app:testDebugUnitTest :app:assembleRelease -PuniversalOnly=true
 
       - name: Verify APK signing and version
         if: steps.version.outputs.skip != 'true'
@@ -103,6 +115,19 @@ jobs:
           mkdir dist
           cp app/build/outputs/apk/release/app-release.apk "dist/Melodix-${TAG}-universal.apk"
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+
+      # Insert in .github/workflows/release.yml after the
+      # "Name the APKs" step, before "GitHub release".
+      # dist/* is already attached to the release, so the
+      # catalog ships with every tag and version bump.
+      - name: Settings catalog
+        if: steps.version.outputs.skip != 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          python3 tools/export_catalog.py . "${TAG#v}" > dist/catalog.json
+          python3 -c "import json; c=json.load(open('dist/catalog.json')); assert c['records'], 'empty catalog'; print(len(c['records']), 'records')"
+
 
       - name: GitHub release
         if: steps.version.outputs.skip != 'true'

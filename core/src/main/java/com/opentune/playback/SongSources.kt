@@ -23,14 +23,15 @@ import kotlinx.coroutines.runBlocking
 /**
  * Where songs are read from: an `opentune://track/<id>` item through the
  * song cache and, on a miss, [resolveTrack]; files, content:// and direct
- * http (a song on your own server) straight from the platform source.
+ * http (a song on your own server) straight from the platform source, and
+ * `telegram://` songs through TDLib ([TelegramDataSource]).
  *
  * [PlaybackService]'s player reads through these, and so do short-lived
  * players elsewhere (the music behind Wrapped), so they play songs exactly
  * as the main player does and share its cache.
  */
 @OptIn(UnstableApi::class)
-internal class SongSources(context: Context) {
+class SongSources(context: Context) {
     // The same OkHttp client Innertube and the stream resolver use — a
     // stream URL is bound to the connection context of the request that
     // minted it, so a separate HTTP stack here risks a 403 on playback.
@@ -38,20 +39,37 @@ internal class SongSources(context: Context) {
     private val refusing = RefusalReportingDataSource.Factory(OkHttpDataSource.Factory(Http.client))
     // An add-on's file that answers HTTP 429 is waited on and asked again, and one that
     // refuses its link gets a new link from the add-on, rather than the song falling back.
+    // A request the player has stopped reading is ended, and the rest asked for when it reads
+    // on (see HangUpWhenIdle): below the resolver, so it's the same address, the same file.
     private val http = DataSource.Factory {
-        RenewingDataSource(refusing.createDataSource(), renew = ExternalStreams::refreshLinkFor, patient = ExternalStreams::isAddonLink)
+        HangUpWhenIdle(RenewingDataSource(refusing.createDataSource(), renew = ExternalStreams::refreshLinkFor, patient = ExternalStreams::isAddonLink))
     }
     private val resolving = ResolvingDataSource.Factory(http, ::resolveTrack)
+    // A FLAC from an external source is fetched in pieces, each as playback nears it (see
+    // ChunkedDataSource); YouTube's own streams are read as before.
+    private val pieces = DataSource.Factory {
+        ChunkedDataSource(resolving.createDataSource()) { spec -> externalStreamKeyOf(spec.uri) != null }
+    }
 
     val cached: CacheDataSource.Factory = CacheDataSource.Factory()
         .setCache(AudioCache.get(context))
-        .setUpstreamDataSourceFactory(resolving)
+        .setUpstreamDataSourceFactory(pieces)
         .setCacheKeyFactory { spec -> cacheKeyOf(spec.uri) ?: spec.key ?: spec.uri.toString() }
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
-    // Files, content:// and direct http (a song on your own server) go straight
-    // to the platform source, its http side on the app's one OkHttp client.
-    val direct: DataSource.Factory = DefaultDataSource.Factory(context, OkHttpDataSource.Factory(Http.client))
+    // Files, content:// and direct http (a song on your own server, a station, an audiobook,
+    // a podcast episode from its feed) go straight to the platform source, its http side on the
+    // app's one OkHttp client. Named as the app: some podcast hosts (Buzzsprout among them)
+    // refuse OkHttp's own "okhttp/…" agent, so their episodes wouldn't play. A request that
+    // brings its own User-Agent keeps it.
+    // Songs from Telegram stream through TDLib (see TelegramDataSource), in front of the rest.
+    val direct: DataSource.Factory = TelegramRoutingDataSource.Factory(
+        TelegramDataSource.Factory(),
+        DefaultDataSource.Factory(
+            context,
+            OkHttpDataSource.Factory(Http.client).setDefaultRequestProperties(mapOf("User-Agent" to DIRECT_AGENT)),
+        ),
+    )
 
     val routing: DataSource.Factory = SchemeRoutingDataSource.Factory(streams = cached, local = direct)
 }
@@ -65,6 +83,8 @@ internal fun resolveTrack(dataSpec: DataSpec): DataSpec {
             val losslessKey = externalStreamKeyOf(dataSpec.uri)
             when {
                 losslessKey != null -> ExternalStreams.resolve(videoId, losslessKey)
+                isVideoOnlyUri(dataSpec.uri) -> StreamResolver.resolveVideo(videoId, videoHeightOf(dataSpec.uri))
+                    ?: throw IllegalStateException("No video stream for $videoId")
                 isUpgradedUri(dataSpec.uri) -> StreamResolver.resolveUpgrade(videoId)
                 else -> StreamResolver.resolve(videoId)
             }
@@ -82,14 +102,19 @@ internal fun resolveTrack(dataSpec: DataSpec): DataSpec {
 
 /**
  * Tells [StreamResolver] when googlevideo refuses a URL it handed out, so
- * the cached URL is dropped and the next attempt resolves a new one.
+ * the cached URL is dropped and the next attempt resolves a new one, and when
+ * one opens so a successful play clears any earlier video refusal count.
  */
 @OptIn(UnstableApi::class)
 private class RefusalReportingDataSource(
     private val upstream: HttpDataSource,
 ) : DataSource by upstream {
+    // Passed on by hand: Kotlin's `by` skips DataSource's Java default for this one, which
+    // answers an empty map, and the FLAC's length in Content-Range went missing (see ChunkedDataSource).
+    override fun getResponseHeaders(): Map<String, List<String>> = upstream.responseHeaders
+
     override fun open(dataSpec: DataSpec): Long = try {
-        upstream.open(dataSpec)
+        upstream.open(dataSpec).also { StreamResolver.onPlaybackOpened(dataSpec.uri.toString()) }
     } catch (e: HttpDataSource.InvalidResponseCodeException) {
         StreamResolver.onPlaybackRefused(dataSpec.uri.toString(), e.responseCode)
         throw e
@@ -144,3 +169,6 @@ internal class SchemeRoutingDataSource(
             SchemeRoutingDataSource(streams.createDataSource(), local.createDataSource())
     }
 }
+
+/** The agent direct streams are fetched with: the app's name, as podcast and radio hosts expect. */
+internal const val DIRECT_AGENT = "Melodix/1.0 (Android; podcast and radio player)"

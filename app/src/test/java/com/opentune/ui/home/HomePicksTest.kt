@@ -27,9 +27,12 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi", application = android.app.Application::class)
 class HomePicksTest {
     @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    // History is one for the whole run: another test's listens would stand where the empty line is looked for.
+    @org.junit.Before fun nothingPlayed() = com.opentune.data.history.History.clear()
+
     @Test fun picksLeadHomeAndHistoryIsOneTapAway() {
         val picks = HomeShelf("Recommended for you", (1..8).map { ShelfItem("Song $it", "Artist", null, "id$it", null) })
-        ScreenCache.put("home:${com.opentune.data.settings.AppSettings.playback.value.recommender.name}", listOf(picks))
+        ScreenCache.put(homeCacheKey(), listOf(picks))
         compose.setContent {
             MaterialTheme(darkColorScheme()) {
                 Surface {
@@ -43,7 +46,7 @@ class HomePicksTest {
         val heading = compose.onNodeWithText("Quick picks").fetchSemanticsNode().boundsInRoot
         val history = compose.onNodeWithContentDescription("Recently played").fetchSemanticsNode().boundsInRoot
         val recognize = compose.onNodeWithContentDescription("Name a song playing nearby").fetchSemanticsNode().boundsInRoot
-        val account = compose.onNodeWithContentDescription("Account and settings").fetchSemanticsNode().boundsInRoot
+        val account = compose.onNodeWithContentDescription("Settings").fetchSemanticsNode().boundsInRoot
         assertTrue("History must align with Quick picks", kotlin.math.abs(heading.center.y - history.center.y) < 2f)
         assertTrue("Top actions must be separated", recognize.right < account.left)
         assertTrue("History must be below the top actions", history.top > recognize.bottom)

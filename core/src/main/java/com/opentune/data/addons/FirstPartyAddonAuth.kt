@@ -33,18 +33,40 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * Only OpenTune's own add-on servers receive proofs. No APK-wide shared secret.
+ * Only Melodix's own add-on servers receive proofs. No APK-wide shared secret.
  * Each server keeps its own sign-ins, so the device verifies with each one apart,
  * with its own hardware key and session.
  */
 object FirstPartyAddonAuth {
-    class VerificationFailure(message: String, cause: Throwable? = null) : IOException(message, cause)
-    /** The add-on on OpenTune's own server (services/lossless-addon/vps); browsers pair through it. */
-    const val ORIGIN = ""
-    const val WORKER_ORIGIN = ""
-    val ORIGINS = emptyList<String>()
-    private val HOSTS = emptySet<String>()
-    private const val ALIAS = "melodix.addon.attestation.v1"
+    class VerificationFailure(message: String, cause: Throwable? = null, val code: String? = null) : IOException(message, cause)
+
+    /**
+     * What the server says about the phone or the build itself. Trying again can't change it,
+     * so it isn't tried every minute and the reason says what would.
+     */
+    private val LASTING = mapOf(
+        "LOCKED_VERIFIED_BOOT_REQUIRED" to "This phone's bootloader is unlocked, and AerTune only works on phones with a locked bootloader. Your other add-ons and JioSaavn still work",
+        "HARDWARE_KEY_REQUIRED" to "This phone has no hardware-backed key store, which AerTune needs. Your other add-ons and JioSaavn still work",
+        "APP_SIGNER_MISMATCH" to "AerTune works only with the official Melodix build. This copy is signed by someone else",
+        "APP_ID_MISMATCH" to "AerTune works only with the official Melodix build",
+    )
+    private const val LASTING_BLOCK_MS = 24L * 60 * 60 * 1000
+    /** The add-on on Melodix's own server (services/lossless-addon/vps); browsers pair through it. */
+    const val ORIGIN = "https://addon-opentune.rethinknow.in"
+    /** The same add-on as a Cloudflare Worker, where it ran first. */
+    const val WORKER_ORIGIN = "https://opentune-lossless-addon.create-a-new-site-with-sites.workers.dev"
+    /** AerTune, the project's own lossless source; it verifies devices the same way. */
+    const val AERTUNE_ORIGIN = "https://aertune.aerluc.workers.dev"
+    val ORIGINS = listOf(ORIGIN, WORKER_ORIGIN, AERTUNE_ORIGIN)
+    /**
+     * Whether [base] is AerTune's own service, under whatever personal key or
+     * path the link carries: the one add-on the UI may call official. A name
+     * alone proves nothing (any manifest may claim it), the origin is the proof.
+     */
+    fun isAerTune(base: String): Boolean = runCatching { AddonProtocol.url(base) }.getOrNull()
+        ?.let { it.scheme == "https" && it.host == AERTUNE_ORIGIN.removePrefix("https://") } == true
+    private val HOSTS = ORIGINS.map { it.removePrefix("https://") }.toSet()
+    private const val ALIAS = "opentune.addon.attestation.v1"
     /** The Worker keeps the key and session made before there were two servers. */
     private fun aliasFor(origin: String) = if (origin == WORKER_ORIGIN) ALIAS else "$ALIAS.${origin.removePrefix("https://")}"
     private val mutexes = ConcurrentHashMap<String, Mutex>()
@@ -57,7 +79,7 @@ object FirstPartyAddonAuth {
     fun init(context: Context) { dir = context.noBackupFilesDir }
     private fun fileFor(origin: String) = File(dir, if (origin == WORKER_ORIGIN) "addon-device-session.json" else "addon-device-session-${origin.removePrefix("https://")}.json")
     fun protects(url: okhttp3.HttpUrl): Boolean = url.scheme == "https" && url.host in HOSTS && url.port == 443 &&
-        !url.encodedPath.endsWith("/manifest.json") && !url.encodedPath.endsWith("/health") && url.encodedPath != "/"
+            !url.encodedPath.endsWith("/manifest.json") && !url.encodedPath.endsWith("/health") && url.encodedPath != "/"
     private fun b64(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
     private fun sha(value: String) = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     private fun sign(alias: String, value: String): String = Signature.getInstance("SHA256withECDSA").run {
@@ -86,7 +108,8 @@ object FirstPartyAddonAuth {
                 else -> "Melodix verification"
             }
             val code = data.optString("code").takeIf { it.matches(Regex("[A-Z0-9_]{3,64}")) }
-            throw VerificationFailure("$stage failed (HTTP ${response.code}${code?.let { "; $it" }.orEmpty()}); retry on a supported, locked device")
+            LASTING[code]?.let { throw VerificationFailure("$it ($code)", code = code) }
+            throw VerificationFailure("$stage failed (HTTP ${response.code}${code?.let { "; $it" }.orEmpty()}); retry on a supported, locked device", code = code)
         }
         return data
     }
@@ -97,7 +120,12 @@ object FirstPartyAddonAuth {
         val alias = aliasFor(origin)
         val old = runCatching { JSONObject(file.readText()) }.getOrNull()
         if (old != null && old.optLong("expires") > System.currentTimeMillis() + old.optLong("offset") + 60_000 && store.containsAlias(alias)) return old
-        if (System.currentTimeMillis() < (blockedUntil[origin] ?: 0L)) throw VerificationFailure("${blockedReason[origin] ?: "Melodix device verification failed"}; retry in a minute")
+        val blockedFor = (blockedUntil[origin] ?: 0L) - System.currentTimeMillis()
+        if (blockedFor > 0) {
+            val reason = blockedReason[origin] ?: "Melodix device verification failed"
+            // Held back for a day, it's something a minute won't change.
+            throw VerificationFailure(if (blockedFor > 60_000) reason else "$reason; retry in a minute")
+        }
         try {
             val challenge = call(Request.Builder().url("$origin/auth/challenge").build())
             val offset = challenge.getLong("serverTime") - System.currentTimeMillis()
@@ -121,7 +149,8 @@ object FirstPartyAddonAuth {
             // Skipping a song or a lookup deadline is not a failed device proof.
             throw e
         } catch (e: Exception) {
-            blockedUntil[origin] = System.currentTimeMillis() + 60_000
+            val lasting = e is VerificationFailure && e.code in LASTING
+            blockedUntil[origin] = System.currentTimeMillis() + if (lasting) LASTING_BLOCK_MS else 60_000
             val reason = when (e) {
                 is VerificationFailure -> e.message.orEmpty()
                 is java.net.SocketTimeoutException -> "Melodix verification timed out; retry on a working connection"
@@ -149,15 +178,27 @@ object FirstPartyAddonAuth {
                 .header("X-Melodix-Nonce", nonce).header("X-Melodix-Signature", sign(alias, canonical)).build()
         }
     }
+    /** The first-party origin that answered a pairing's info, kept for its approval. */
+    private val pairingOrigins = mutableMapOf<String, String>()
+
     suspend fun pairingInfo(id: String): JSONObject {
         require(id.matches(Regex("[A-Za-z0-9_-]{43}")))
-        val request = authorize(Request.Builder().url("$ORIGIN/auth/web/info?id=$id").build())
-        return withContext(Dispatchers.IO) { call(request).also { check(it.optBoolean("ok")) { "Browser request has expired" } } }
+        // A pairing lives at exactly one first-party origin: ask each in
+        // turn until one knows it, and remember which for the approval.
+        var failure: Exception? = null
+        for (origin in ORIGINS) {
+            try {
+                val request = authorize(Request.Builder().url("$origin/auth/web/info?id=$id").build())
+                val info = withContext(Dispatchers.IO) { call(request) }
+                if (info.optBoolean("ok")) { pairingOrigins[id] = origin; return info }
+            } catch (e: Exception) { failure = e }
+        }
+        throw failure ?: IllegalStateException("Browser request has expired")
     }
     suspend fun approveBrowser(id: String) {
         require(id.matches(Regex("[A-Za-z0-9_-]{43}")))
         val body = JSONObject().put("id", id).toString()
-        val request = authorize(post(ORIGIN, "/auth/web/approve", body), body)
+        val request = authorize(post(pairingOrigins[id] ?: ORIGIN, "/auth/web/approve", body), body)
         withContext(Dispatchers.IO) { call(request).also { check(it.optBoolean("ok")) { "Browser approval failed" } } }
     }
 }

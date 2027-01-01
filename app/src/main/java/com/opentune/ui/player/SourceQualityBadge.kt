@@ -1,5 +1,11 @@
 package com.opentune.ui.player
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Spacer
@@ -9,19 +15,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import com.opentune.ui.theme.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import com.opentune.ui.theme.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
@@ -30,6 +34,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -39,23 +44,35 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.ui.unit.sp
 import com.opentune.data.NerdStats
 import com.opentune.playback.AudioFormatInfo
 import java.util.Locale
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
+import com.opentune.R
+import com.opentune.ui.theme.AppIcons
 
 @Composable
 internal fun SourceQualityBadge(mediaId: String, format: AudioFormatInfo?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    // Another of the person's devices playing (Connect): how it sounds there, not here.
+    val remote by com.opentune.data.connect.Connect.controlling.collectAsState()
+    remote?.let { device -> RemoteQualityBadge(device.state?.quality, modifier); return }
     // While two songs blend, "Mixing" stands where the quality is, then gives way to it again.
-    val mix by com.opentune.playback.MixState.now.collectAsState()
+    // Only whether a blend is on: its progress changes a hundred times a second, and read
+    // here it composed the badge again on every one of them.
+    val mixState = com.opentune.playback.MixState.now.collectAsState()
+    val mixingNow by remember { androidx.compose.runtime.derivedStateOf { mixState.value != null } }
     var transition by remember { androidx.compose.runtime.mutableStateOf(false) }
-    androidx.compose.animation.Crossfade(mix != null, animationSpec = tween(450), label = "mixBadge") { mixing ->
+    androidx.compose.animation.Crossfade(mixingNow, animationSpec = tween(450), label = "mixBadge") { mixing ->
         if (mixing) MixBadge(modifier, onClick = { transition = true }) else QualityBadge(mediaId, format, onClick, modifier)
     }
     if (transition) AutomixSheet(onDismiss = { transition = false })
@@ -68,11 +85,17 @@ internal fun SourceQualityBadge(mediaId: String, format: AudioFormatInfo?, onCli
  */
 @Composable
 private fun MixBadge(modifier: Modifier, onClick: () -> Unit) {
-    val mix by com.opentune.playback.MixState.now.collectAsState()
-    val shown = remember { androidx.compose.runtime.mutableStateOf(mix ?: com.opentune.playback.MixState.Mix("Mixing", 0f)) }
-    mix?.let { shown.value = it }
+    // The blend as it was last seen, kept through the fade out once it has ended. Its progress
+    // is read only by the beam (each frame, and while drawing); composing reads only the label,
+    // which changes once a blend rather than a hundred times a second.
+    val mixState = com.opentune.playback.MixState.now.collectAsState()
+    val lastMix = remember { arrayOf(mixState.value ?: com.opentune.playback.MixState.Mix("Mixing", 0f)) }
+    val shown = remember { androidx.compose.runtime.derivedStateOf { mixState.value?.also { lastMix[0] = it } ?: lastMix[0] } }
+    val label by remember { androidx.compose.runtime.derivedStateOf { shown.value.label } }
     val colors = MaterialTheme.colorScheme
-    val still = com.opentune.data.settings.AppSettings.ui.collectAsState().value.reduceAnimation
+    // The system's "Remove animations" holds the beam still too.
+    val still = com.opentune.data.settings.AppSettings.ui.collectAsState().value.reduceAnimation ||
+            !android.animation.ValueAnimator.areAnimatorsEnabled()
     // The beam's place, moved on each frame by a speed that rises with the blend.
     val beam = remember { androidx.compose.runtime.mutableFloatStateOf(-0.2f) }
     androidx.compose.runtime.LaunchedEffect(still) {
@@ -93,13 +116,13 @@ private fun MixBadge(modifier: Modifier, onClick: () -> Unit) {
     androidx.compose.foundation.layout.Row(
         modifier.widthIn(max = 280.dp).fillMaxWidth().heightIn(min = 40.dp)
             .clickable(onClick = onClick)
-            .semantics { contentDescription = com.opentune.i18n.Tr.f("{0}: blending into the next song. Open the transition", shown.value.label) },
+            .semantics { contentDescription = com.opentune.i18n.Tr.f("{0}: blending into the next song. Open the transition", label) },
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
-        Icon(androidx.compose.material.icons.Icons.Rounded.AutoAwesome, null, Modifier.size(16.dp), tint = colors.primary)
+        Icon(ImageVector.vectorResource(AppIcons.AutoAwesome), null, Modifier.size(16.dp), tint = colors.primary)
         Spacer(Modifier.width(6.dp))
-        Text(shown.value.label, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant,
+        Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, letterSpacing = 0.6.sp,
             modifier = Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithCache {
                 onDrawWithContent {
@@ -123,6 +146,120 @@ private fun MixBadge(modifier: Modifier, onClick: () -> Unit) {
 }
 
 @Composable
+private fun RemoteQualityBadge(label: String?, modifier: Modifier) {
+    if (label.isNullOrBlank()) return
+    val lossless = label.contains("Lossless", ignoreCase = true)
+    val dolby = label.contains("Dolby", ignoreCase = true)
+    val colors = MaterialTheme.colorScheme
+    val still = com.opentune.data.settings.AppSettings.ui.collectAsState().value.reduceAnimation
+    val phase = if (still || !(lossless || dolby)) null else rememberRestingSweep()
+    Box(
+        modifier.widthIn(max = 280.dp).heightIn(min = 40.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        QualityPlate {
+            Row(
+                Modifier.lightSweep(phase, colors.onSurface),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                when {
+                    dolby -> Icon(ImageVector.vectorResource(AppIcons.Dolby), null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                    lossless -> LosslessMark(colors.onSurfaceVariant)
+                    else -> Icon(ImageVector.vectorResource(AppIcons.GraphicEq), null, Modifier.size(13.dp), tint = colors.onSurfaceVariant)
+                }
+                Spacer(Modifier.width(5.dp))
+                Text(label, style = MaterialTheme.typography.labelMedium, fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp,
+                    color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false))
+            }
+        }
+    }
+}
+
+/**
+ * The small plate the quality wording sits in under the seek bar: a soft
+ * wash of the surface colour at a 6 dp radius, hugging its words. The
+ * 40 dp touch band around it stays invisible, so the plate can stay small
+ * without the tap target shrinking with it.
+ */
+@Composable
+private fun QualityPlate(pressed: Boolean = false, content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.background(
+            MaterialTheme.colorScheme.onSurface.copy(alpha = if (pressed) 0.18f else 0.10f),
+            RoundedCornerShape(6.dp),
+        ).padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { content() }
+}
+
+/**
+ * The lossless mark: three waves wound into one, the same mark Mornye's
+ * player plate carries, tinted to the plate's colour.
+ */
+@Composable
+private fun LosslessMark(color: Color) {
+    Icon(
+        painterResource(R.drawable.lossless_mark), null,
+        Modifier.size(width = 18.dp, height = 11.dp), tint = color,
+    )
+}
+
+/** How long the light stays away between two passes. */
+internal const val SWEEP_REST_MS = 5_000L
+
+/**
+ * Where the light is: one pass across, then a rest. An endless animation asks
+ * for every frame even while it waits, so each pass is one that ends, and
+ * nothing is drawn for the badge until the next.
+ */
+@Composable
+internal fun rememberRestingSweep(): State<Float> {
+    val at = remember { androidx.compose.animation.core.Animatable(-0.15f) }
+    LaunchedEffect(at) {
+        while (true) {
+            at.snapTo(-0.15f)
+            at.animateTo(1.15f, tween(2800, easing = LinearEasing))
+            kotlinx.coroutines.delay(SWEEP_REST_MS)
+        }
+    }
+    return at.asState()
+}
+
+/**
+ * The light sweep: a narrow upright line of light crossing whatever it is
+ * applied to, clipped to the drawn shapes themselves (SrcAtop over an
+ * offscreen layer), so it lights the mark and the words it passes and
+ * nothing of the plate behind them. Applied to the row holding both, one
+ * pass crosses icon and text as a single piece.
+ */
+private fun Modifier.lightSweep(phase: State<Float>?, color: Color): Modifier =
+    if (phase == null) this else graphicsLayer {
+        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+    }.drawWithCache {
+        val half = 9.dp.toPx()
+        // Before the light comes in and after it has gone there is nothing new to draw.
+        val at = androidx.compose.runtime.derivedStateOf {
+            (phase.value * size.width).takeIf { it > -half && it < size.width + half }
+        }
+        onDrawWithContent {
+            drawContent()
+            val x = at.value ?: return@onDrawWithContent
+            drawRect(
+                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    0f to color.copy(alpha = 0f),
+                    0.5f to color.copy(alpha = 0.85f),
+                    1f to color.copy(alpha = 0f),
+                    startX = x - half,
+                    endX = x + half,
+                ),
+                blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop,
+            )
+        }
+    }
+
+@Composable
 private fun QualityBadge(mediaId: String, format: AudioFormatInfo?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val reported by NerdStats.playbackSource.collectAsState()
     val upgrading by NerdStats.upgrading.collectAsState()
@@ -130,39 +267,86 @@ private fun QualityBadge(mediaId: String, format: AudioFormatInfo?, onClick: () 
     val label = qualityStatusLabel(source, if (source != null) format else null, upgrading == mediaId)
     val colors = MaterialTheme.colorScheme
     val ui by com.opentune.data.settings.AppSettings.ui.collectAsState()
-    // A thin light line runs across the label, but only for lossless and Hi-Res
-    // lossless: lossy streams keep a plain grey label.
-    val lossless = isHighestQuality(source, format)
-    val phase = if (ui.reduceAnimation || !lossless) null else rememberInfiniteTransition(label = "quality light")
-        .animateFloat(-0.15f, 1.15f, infiniteRepeatable(tween(2800, easing = LinearEasing)), label = "quality sweep")
-    TextButton(onClick = onClick, modifier = modifier.widthIn(max = 280.dp).fillMaxWidth().heightIn(min = 40.dp).semantics { contentDescription = com.opentune.i18n.Tr.f("{0}. Open signal path", label) },
-        colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
-        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-        // Lossless gets the waveform; a lossy stream the plain HQ mark (a headphone read as the output, not the quality).
-        Icon(if (lossless) androidx.compose.material.icons.Icons.Rounded.GraphicEq else androidx.compose.material.icons.Icons.Rounded.HighQuality,
-            null, Modifier.size(16.dp))
-        Spacer(Modifier.width(5.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithCache {
-                onDrawWithContent {
-                    drawContent()
-                    phase?.value?.let { progress ->
-                        val x = progress * size.width
-                        val half = 9.dp.toPx()
-                        // A narrow upright line of light, swept over the grey text only.
-                        drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(
-                            0f to colors.onSurface.copy(alpha = 0f),
-                            0.5f to colors.onSurface.copy(alpha = 0.85f),
-                            1f to colors.onSurface.copy(alpha = 0f),
-                            startX = x - half,
-                            endX = x + half),
-                            blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
+    // A thin light line runs across mark and label, but only for lossless, Hi-Res
+    // lossless and Dolby: lossy streams keep a plain grey label.
+    val dolby = source != null && com.opentune.playback.dolbyName(format) != null
+    val tier = isHighestQuality(source, format)
+    val lit = tier || dolby
+    // Lite mode is for phones where a light that never stops is felt by everything else.
+    val phase = if (ui.reduceAnimation || ui.liteMode || !lit) null else rememberRestingSweep()
+    // The press lights the plate itself; a ripple across the whole touch
+    // band would paint far outside the small plate the eye is on.
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        modifier.widthIn(max = 280.dp).fillMaxWidth().heightIn(min = 40.dp)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = com.opentune.i18n.Tr.f("{0}. Open signal path", label) },
+        contentAlignment = Alignment.Center,
+    ) {
+        QualityPlate(pressed) {
+            if (upgrading == mediaId) {
+                // While the better stream is fetched, "Upgrading" stands here on
+                // its own instead of trailing the quality label.
+                UpgradingLabel()
+            } else {
+                // Lossless wears the wound-wave mark, a lossy stream the plain
+                // equaliser bars, and Dolby audio Dolby's double D. The light
+                // sweep crosses mark and words together as one piece.
+                Row(
+                    Modifier.lightSweep(phase, colors.onSurface),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    when {
+                        dolby -> Icon(ImageVector.vectorResource(AppIcons.Dolby), null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                        tier -> LosslessMark(colors.onSurfaceVariant)
+                        else -> Icon(ImageVector.vectorResource(AppIcons.GraphicEq), null, Modifier.size(13.dp), tint = colors.onSurfaceVariant)
                     }
+                    Spacer(Modifier.width(5.dp))
+                    Text(label, style = MaterialTheme.typography.labelMedium, fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp,
+                        color = colors.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.weight(1f, fill = false),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-            },
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
+}
+
+/**
+ * "Upgrading" on its own while the better stream is fetched, lit by the same
+ * light sweep the lossless label wears, at a brisker pace (1100 ms against
+ * its 2800), so the wait itself is what the badge shows.
+ */
+@Composable
+private fun UpgradingLabel() {
+    val colors = MaterialTheme.colorScheme
+    val still = com.opentune.data.settings.AppSettings.ui.collectAsState().value.reduceAnimation
+    val phase = if (still) null else rememberInfiniteTransition(label = "upgrading light")
+        .animateFloat(-0.15f, 1.15f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "upgrading sweep")
+    Text("Upgrading", style = MaterialTheme.typography.labelMedium, fontSize = 12.sp,
+        fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp,
+        color = colors.onSurfaceVariant,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithCache {
+            onDrawWithContent {
+                drawContent()
+                phase?.value?.let { progress ->
+                    val x = progress * size.width
+                    val half = 9.dp.toPx()
+                    drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        0f to colors.onSurface.copy(alpha = 0f),
+                        0.5f to colors.onSurface.copy(alpha = 0.85f),
+                        1f to colors.onSurface.copy(alpha = 0f),
+                        startX = x - half,
+                        endX = x + half),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
+                }
+            }
+        },
+        maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 internal fun qualityStatusLabel(source: NerdStats.Source?, format: AudioFormatInfo?, upgrading: Boolean): String {
@@ -172,31 +356,44 @@ internal fun qualityStatusLabel(source: NerdStats.Source?, format: AudioFormatIn
         val layout = when (format?.channels) { 6 -> "5.1"; 8 -> "7.1"; 10 -> "7.1.2"; 12 -> "7.1.4"; 16 -> "9.1.6"; else -> null }
         return listOfNotNull(dolby, layout).joinToString(" · ")
     }
-    val lossless = isHighestQuality(source, format)
+    // Lossless is named by its tier alone; the bit depth and rate behind it
+    // are one tap away in the signal path, so the plate stays a word.
+    if (isHighestQuality(source, format)) {
+        val hiRes = (format?.bitDepth ?: 0) > 16 || (format?.sampleRateHz ?: 0) > 48000
+        val tier = if (hiRes) "Hi-Res Lossless" else "Lossless"
+        return if (upgrading) com.opentune.i18n.Tr.f("{0} · upgrading", tier) else tier
+    }
+    // Anything else keeps its figures, read from the decoder as it plays:
+    // the codec, its sample rate and its bitrate, each shown only when it
+    // is actually known, so nothing on the plate is ever invented. The
+    // bitrate alone may fall back to the stream's own figure when the
+    // decoder doesn't say (a WebM stream); the rate never does, as a
+    // source's advertised rate can belong to a stream that didn't land.
     val kbps = format?.bitrateKbps ?: source.kbps ?: 0
-    // JioSaavn and YouTube Music streams are named by their tier alone, without the bitrate.
-    val saavn = source.provider.startsWith("JioSaavn")
-    val youTube = source.provider.startsWith("YouTube")
-    val tier = when {
-        lossless && ((format?.bitDepth ?: 0) > 16 || (format?.sampleRateHz ?: 0) > 48000) -> "Hi-Res Lossless"
-        lossless -> "Lossless"
-        saavn -> "High Quality"
-        youTube && (kbps == 0 || kbps >= 128) -> "Good Quality"
-        kbps >= 128 -> "High quality"
-        else -> "Standard quality"
-    }
-    // The concrete signal behind the tier: bit depth and rate for lossless,
-    // the stream's bitrate otherwise. So "Lossless" reads "Lossless · 24-bit/96 kHz".
-    val detail = when {
-        lossless -> {
-            val bits = format?.bitDepth ?: source.bits
-            val rate = format?.sampleRateHz ?: source.sampleRate
-            listOfNotNull(bits?.let { "$it-bit" }, rate?.let { khzLabel(it) }).joinToString("/").ifEmpty { null }
-        }
-        else -> kbps.takeIf { it > 0 }?.let { com.opentune.i18n.Tr.f("{0} kbps", it) }
-    }
-    val label = listOfNotNull(tier, detail).joinToString(" · ")
+    val label = listOfNotNull(
+        displayCodec(format?.codec),
+        format?.sampleRateHz?.takeIf { it > 0 }?.let { khzLabel(it) },
+        kbps.takeIf { it > 0 }?.let { com.opentune.i18n.Tr.f("{0} kbps", it) },
+    ).joinToString(" · ")
+    if (label.isEmpty()) return if (upgrading) "Upgrading quality" else "Preparing audio"
     return if (upgrading) com.opentune.i18n.Tr.f("{0} · upgrading", label) else label
+}
+
+/**
+ * A decoder codec name as the plate shows it: the MP4 audio family reads
+ * M4A (its MP4A.40.2 object type means nothing to a listener), an MPEG
+ * stream is MP3, and anything else keeps its own name, uppercased.
+ */
+private fun displayCodec(codec: String?): String? {
+    val raw = codec?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return null
+    return when {
+        raw.startsWith("MP4A") || raw == "M4A" -> "M4A"
+        raw == "MPEG" || raw.startsWith("MP3") -> "MP3"
+        raw.contains("OPUS") -> "OPUS"
+        raw.contains("VORBIS") -> "VORBIS"
+        raw == "RAW" || raw.contains("PCM") -> "PCM"
+        else -> raw.substringBefore('.')
+    }
 }
 
 /** A sample rate in Hz as "44.1 kHz" or "96 kHz", trimming a trailing ".0". */
@@ -313,7 +510,7 @@ internal fun SkipToChorus(onClick: () -> Unit) {
         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
     ) {
-        Icon(Icons.Rounded.FastForward, null, Modifier.size(16.dp))
+        Icon(ImageVector.vectorResource(AppIcons.FastForward), null, Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         Text("Skip to chorus", style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }

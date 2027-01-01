@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { YTMusic } from 'youtubei.js';
-import { mapAlbum, mapArtist, mapCategories, mapHome, mapPlaylist, mapSearch, mapShelves, mapSuggestions } from './mappers';
+import { clean, mapAlbum, mapArtist, mapCategories, mapHome, mapPlaylist, mapSearch, mapShelves, mapSuggestions } from './mappers';
+import type { MusicItem } from './types';
 
 // Real responses captured by web/scripts/capture-fixtures.mjs (prompt §0:
 // parsers are tested against what YouTube actually sends). YouTube.js parses
@@ -95,6 +96,11 @@ describe('artist', () => {
     expect(artist.shelves.some((s) => s.items[0]?.kind === 'album')).toBe(true);
     expect(artist.shelves.some((s) => s.layout === 'circle')).toBe(true);
   });
+  it('reads the Subscribe button: the channel and whether the account subscribes', () => {
+    const artist = mapArtist('UCtest', new YTMusic.Artist(response('browse-artist'), actions));
+    expect(artist.subscription?.channelId).toMatch(/^UC/);
+    expect(artist.subscription?.subscribed).toBe(false);
+  });
 });
 
 describe('search', () => {
@@ -106,6 +112,27 @@ describe('search', () => {
     expect(results.albums.length + results.playlists.length).toBeGreaterThan(0);
     const ids = [...results.songs, ...results.albums, ...results.artists, ...results.playlists, ...results.videos].map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('songs the mixed page misses', () => {
+  const song = (id: string, title: string, subtitle = 'Song • Artist'): MusicItem =>
+    ({ kind: 'song', id, title, subtitle, artists: [], album: null, thumbnail: null, wide: false, durationSec: null, explicit: false });
+  const page = { contents: [] };
+
+  it('puts a suggested song that answers the search first, and fills up from the Songs page', () => {
+    const lata = song('lata', 'Rahen Na Rahen', 'Song • Lata Mangeshkar');
+    const songs = [song('a', 'Rahe Na Rahe Hum'), { ...lata, durationSec: 195 }, ...Array.from({ length: 12 }, (_, i) => song(`s${i}`, `Rahe ${i}`))];
+    const results = mapSearch(page, { query: 'rahe na rahe', suggested: [song('x', 'Raah E Najaf'), lata], songs });
+    expect(results.songs.map((s) => s.id)).toEqual(['lata', 'a', 's0', 's1', 's2', 's3', 's4', 's5']);
+    expect(results.songs[0]!.durationSec).toBe(195);
+    expect(results.top[0]!.id).toBe('lata');
+  });
+
+  it('plays an episode at the top rather than opening its empty page', () => {
+    const card = { type: 'MusicCardShelf', title: { toString: () => 'Maand' }, subtitle: { toString: () => 'Episode • Bayaan' }, on_tap: { payload: { browseId: 'MPEDHTeP7ja9UFY' } } };
+    const [top] = mapSearch({ contents: [card] }).top;
+    expect(top).toMatchObject({ kind: 'video', id: 'HTeP7ja9UFY' });
   });
 });
 
@@ -128,5 +155,13 @@ describe('categories', () => {
     expect(tile.title).not.toBe('');
     expect(tile.color).toMatch(/^rgb\(/);
     expect(tile.link.browseId).toBe('FEmusic_moods_and_genres_category');
+  });
+});
+
+describe('titles', () => {
+  it('drops the placeholder YouTube leaves for an inline picture', () => {
+    expect(clean('Paper Lanterns (Live Session)\uFFFC')).toBe('Paper Lanterns (Live Session)');
+    expect(clean('Quiet \uFFFC Harbour')).toBe('Quiet Harbour');
+    expect(clean('  Plain title ')).toBe('Plain title');
   });
 });

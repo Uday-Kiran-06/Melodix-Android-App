@@ -27,8 +27,14 @@ type AnyNode = { type: string } & Record<string, unknown>;
 type Thumb = { url: string; width: number; height: number };
 type TextLike = { text?: string; runs?: { text: string; bold?: boolean }[] } | undefined | null;
 
+/**
+ * YouTube marks an inline image in a title (an emoji drawn as a picture, a badge) with U+FFFC,
+ * which fonts draw as a boxed "OBJ" glyph or a blank gap; the picture itself never comes with it.
+ */
+export const clean = (value: string): string => value.replace(/\s*\uFFFC/g, '').trim();
+
 const text = (value: TextLike | string | undefined): string =>
-  typeof value === 'string' ? value : (value?.text ?? '').trim();
+  clean(typeof value === 'string' ? value : (value?.text ?? ''));
 
 function largest(thumbs: Thumb[] | undefined | null): string | null {
   if (!thumbs?.length) return null;
@@ -105,7 +111,7 @@ export function mapResponsiveItem(node: YTNodes.MusicResponsiveListItem): MusicI
   const kind = kindOf(node.item_type, id);
   const artists = artistsOf(node.artists ?? node.authors ?? (node.author ? [node.author] : undefined));
   const album: AlbumRef | null = node.album ? { name: node.album.name, id: node.album.id ?? null } : null;
-  const title = (kind === 'artist' ? node.name : undefined) ?? node.title ?? node.name ?? '';
+  const title = clean((kind === 'artist' ? node.name : undefined) ?? node.title ?? node.name ?? '');
   return {
     kind,
     id,
@@ -156,7 +162,7 @@ export function mapTrack(node: unknown): Track | null {
     .find((t) => /\b(plays|views)$/i.test(t));
   return {
     videoId: n.id,
-    title: n.title ?? '',
+    title: clean(n.title ?? ''),
     artists: artistsOf(n.artists ?? n.authors),
     album: n.album ? { name: n.album.name, id: n.album.id ?? null } : null,
     durationSec: n.duration?.seconds ?? null,
@@ -276,7 +282,7 @@ export function mapArtist(id: string, artist: Pick<YTMusic.Artist, 'header' | 's
   const sections = artist.sections as unknown as AnyNode[];
   const topShelf = sections.find((s) => s.type === 'MusicShelf') as YTNodes.MusicShelf | undefined;
   const subscribe = (header as YTNodes.MusicImmersiveHeader | undefined)?.subscription_button as
-    | { subscriber_count?: TextLike; short_subscriber_count?: TextLike }
+    | { subscriber_count?: TextLike; short_subscriber_count?: TextLike; channel_id?: string; subscribed?: boolean }
     | null
     | undefined;
   return {
@@ -285,6 +291,7 @@ export function mapArtist(id: string, artist: Pick<YTMusic.Artist, 'header' | 's
     description: header && 'description' in header ? text(header.description) || null : null,
     heroImage: thumbnailOf(header ?? {}),
     audience: text(subscribe?.subscriber_count) || null,
+    subscription: subscribe?.channel_id ? { channelId: subscribe.channel_id, subscribed: !!subscribe.subscribed } : null,
     topSongs: (topShelf?.contents ?? []).map(mapTrack).filter((t): t is Track => !!t),
     topSongsSeeAll: linkOf(topShelf?.endpoint) ?? linkOf(topShelf?.bottom_button?.endpoint),
     shelves: mapShelves(sections.filter((s) => s.type !== 'MusicShelf')),
@@ -296,7 +303,30 @@ export function mapArtist(id: string, artist: Pick<YTMusic.Artist, 'header' | 's
  * sections of every kind, interleaved. Apple groups results by kind, so they
  * are grouped here, in the order YouTube ranked them.
  */
-export function mapSearch(search: { contents?: readonly unknown[] | null }): SearchResults {
+/** Songs on the results page, at least, where the Songs page has that many. */
+const SEARCH_SONGS = 8;
+
+const wordsOf = (value: string) =>
+  value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+
+/** Whether an item is one the search could mean: each of its words starts one of the item's. */
+function answers(item: MusicItem, query: string): boolean {
+  const asked = wordsOf(query);
+  const has = wordsOf(`${item.title} ${item.subtitle}`);
+  return asked.length > 0 && asked.every((a) => has.some((w) => w.startsWith(a)));
+}
+
+/**
+ * Songs YouTube Music's mixed page misses, for the same words: `suggested`, which its suggestions
+ * have (put first where they answer the search), and `songs`, its Songs page (as the phone does).
+ */
+export interface MoreSongs {
+  query: string;
+  suggested: readonly MusicItem[];
+  songs: readonly MusicItem[];
+}
+
+export function mapSearch(search: { contents?: readonly unknown[] | null }, more?: MoreSongs): SearchResults {
   const results: SearchResults = { top: [], songs: [], artists: [], albums: [], playlists: [], videos: [] };
   const seen = new Set<string>();
   const add = (item: MusicItem | null) => {
@@ -316,11 +346,13 @@ export function mapSearch(search: { contents?: readonly unknown[] | null }): Sea
     if (section.type === 'MusicCardShelf') {
       const card = section as unknown as YTNodes.MusicCardShelf;
       const link = linkOf(card.on_tap);
-      const videoId = (card.on_tap?.payload as { videoId?: string } | undefined)?.videoId;
-      const id = link?.browseId ?? videoId;
+      // An episode's page (MPED and its video's id) lists nothing: the episode itself plays.
+      const episode = link?.browseId?.startsWith('MPED') ? link.browseId.slice(4) : undefined;
+      const videoId = episode ?? (card.on_tap?.payload as { videoId?: string } | undefined)?.videoId;
+      const id = episode ?? link?.browseId ?? videoId;
       if (id) {
         const subtitle = text(card.subtitle);
-        const kind = kindOf(/^Artist/i.test(subtitle) ? 'artist' : /^Album|^Single|^EP/i.test(subtitle) ? 'album' : /^Playlist/i.test(subtitle) ? 'playlist' : videoId ? (/^Video/i.test(subtitle) ? 'video' : 'song') : undefined, id);
+        const kind = kindOf(/^Artist/i.test(subtitle) ? 'artist' : /^Album|^Single|^EP/i.test(subtitle) ? 'album' : /^Playlist/i.test(subtitle) ? 'playlist' : videoId ? (episode || /^Video/i.test(subtitle) ? 'video' : 'song') : undefined, id);
         const item: MusicItem = {
           kind,
           id,
@@ -340,6 +372,18 @@ export function mapSearch(search: { contents?: readonly unknown[] | null }): Sea
       continue;
     }
     for (const node of ((section.contents as unknown[] | undefined) ?? [])) add(mapItem(node));
+  }
+
+  if (more) {
+    const first = more.suggested
+      .filter((i) => i.kind === 'song' && answers(i, more.query) && !results.top.some((t) => t.id === i.id))
+      .map((i) => more.songs.find((s) => s.id === i.id) ?? i);
+    const firstIds = new Set(first.map((i) => i.id));
+    results.songs = [...first, ...results.songs.filter((i) => !firstIds.has(i.id))];
+    for (const song of more.songs) {
+      if (results.songs.length >= SEARCH_SONGS) break;
+      if (song.kind === 'song' && !results.songs.some((s) => s.id === song.id)) results.songs.push(song);
+    }
   }
 
   // Apple's Top Results: the card, then the leading result of each kind.

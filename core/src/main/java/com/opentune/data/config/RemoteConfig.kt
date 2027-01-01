@@ -29,12 +29,46 @@ data class AppConfig(
     val github: String = "https://github.com/Uday-Kiran-06/Melodix-Android-App", val discord: String = "",
     val web: String = "https://github.com/Uday-Kiran-06/Melodix-Android-App", val tv: String = "",
     val timeoutMs: Long = 8000, val retries: Int = 2, val communityPrompts: Boolean = false,
+    /** The optional links the dashboard set (website, privacy, donate and social accounts), by key; unset ones are absent. */
+    val extra: Map<String, String> = emptyMap(),
 ) {
+    val website: String? get() = extra["website"]
+    val privacy: String? get() = extra["privacy"]
+    val donate: String? get() = extra["donate"]
+
+    /** The project's social accounts the dashboard set, in a fixed order, as (key, url). */
+    val socials: List<Pair<String, String>> get() = RemoteConfigProtocol.socialKeys.mapNotNull { k -> extra[k]?.let { k to it } }
+
+    /** A page in the GitHub repository ([path] such as "releases/latest"), so it follows the repository link. */
+    fun repo(path: String): String = github.trimEnd('/') + "/" + path.trimStart('/')
+
     fun title(id: String, fallback: String) = sections.firstOrNull { it.id == id }?.title?.ifBlank { fallback } ?: fallback
 }
 
 object RemoteConfigProtocol {
     val sectionIds = listOf("speed-dial", "quick-picks", "mixes", "spotify-mixes", "featured-playlists", "recommendations")
+
+    /**
+     * Links shown only when set, each on the sites it may point to (null: any public HTTPS
+     * page). The same table as the dashboard's, so a social link can't lead off its own site.
+     */
+    val optionalLinks: Map<String, Set<String>?> = linkedMapOf(
+        "website" to null, "privacy" to null,
+        "donate" to setOf("ko-fi.com", "buymeacoffee.com", "paypal.me", "paypal.com", "github.com", "liberapay.com", "patreon.com", "opencollective.com"),
+        "x" to setOf("x.com", "twitter.com"), "instagram" to setOf("instagram.com"), "youtube" to setOf("youtube.com", "youtu.be"),
+        "telegram" to setOf("t.me", "telegram.me"), "reddit" to setOf("reddit.com"),
+    )
+    val socialKeys = listOf("x", "instagram", "youtube", "telegram", "reddit")
+
+    /** [links]' optional entries that are set and on their allowed sites; a bad one is dropped, not the whole configuration. */
+    internal fun optional(links: JSONObject, url: (String) -> String, host: (String) -> String): Map<String, String> =
+        optionalLinks.mapNotNull { (key, hosts) ->
+            val raw = links.optString(key).trim().takeIf { it.isNotEmpty() && it.length <= 2048 } ?: return@mapNotNull null
+            val clean = runCatching { url(raw) }.getOrNull()?.takeIf { it.startsWith("https://") } ?: return@mapNotNull null
+            val h = runCatching { host(clean) }.getOrNull() ?: return@mapNotNull null
+            if (hosts != null && hosts.none { h == it || h == "www.$it" }) return@mapNotNull null
+            key to clean
+        }.toMap()
     private fun decode(value: String) = Base64.decode(value, Base64.URL_SAFE or Base64.NO_WRAP)
     private fun url(value: String): String = com.opentune.data.addons.AddonProtocol.url(value).toString()
     private fun string(r: JSONObject, key: String, max: Int, blank: Boolean = false): String = r.getString(key).also { require(it.length <= max && (blank || it.isNotBlank())) }
@@ -89,13 +123,29 @@ object RemoteConfigProtocol {
         val github = url(links.getString("github")); val discord = url(links.getString("discord"))
         require(com.opentune.data.addons.AddonProtocol.url(github).host == "github.com")
         require(com.opentune.data.addons.AddonProtocol.url(discord).host in setOf("discord.gg", "discord.com"))
-        return AppConfig(revision, expires, sections, banners, playlists, sources, github, discord, url(links.getString("web")), url(links.getString("tv")), timeout, retries, data.getBoolean("communityPrompts"))
+        val extra = optional(links, ::url) { com.opentune.data.addons.AddonProtocol.url(it).host }
+        return AppConfig(revision, expires, sections, banners, playlists, sources, github, discord, url(links.getString("web")), url(links.getString("tv")), timeout, retries, data.getBoolean("communityPrompts"), extra)
     }
 }
 
 /** Configuration is data, never executable code. Device verification has its own fixed trust policy. */
 object RemoteConfig {
     const val ORIGIN = ""
+
+    /**
+     * The dashboard's signing keys this build trusts outright (SPKI, base64). A phone that pinned
+     * an earlier key, from before the dashboard's database was set up again, would otherwise
+     * refuse every new configuration for good; one of these takes over the pin, and the revision
+     * count starts again with it. A key the server offers that isn't one of these is still pinned
+     * on first use, as before.
+     */
+    internal val BUNDLED_KEYS = listOf(
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEa/ugSt0oayRYS9XNc33hZiGqARuCaxeqNZI3GC57as+6eSrYxfV0fTOfVYrC8jyKVGGrIgqTM820cCgA9WDwJQ==",
+    )
+
+    /** How soon after one check the app may check again: a minute, so a banner published shows up when the app is next opened. */
+    private const val MIN_GAP_MS = 60_000L
+
     private val mutable = MutableStateFlow(AppConfig())
     val state = mutable.asStateFlow()
     val current: AppConfig get() = mutable.value.takeIf { it.expiresAt > System.currentTimeMillis() } ?: AppConfig()
@@ -109,9 +159,22 @@ object RemoteConfig {
         runCatching { RemoteConfigProtocol.verify(p.getString("envelope", "")!!, p.getString("key", "")!!, p.getLong("revision", 0)) }.getOrNull()?.let { mutable.value = it }
     }
     private fun get(path: String): String = client.newCall(Request.Builder().url(ORIGIN + path).build()).execute().use { response ->
-        require(response.isSuccessful)
+        require(response.isSuccessful) { "HTTP ${response.code} for $path" }
         val source = requireNotNull(response.body).source(); source.request(100_001); require(source.buffer.size <= 100_000)
         source.readUtf8()
     }
+
+    /** The key [envelope] verifies under and what it says, by the rules in [RemoteConfig]'s keys; null if none. */
+    internal fun accept(envelope: String, pinned: String?, revision: Long, offered: () -> String?, now: Long = System.currentTimeMillis()): Pair<String, AppConfig>? {
+        fun attempt(key: String, floor: Long) = runCatching { key to RemoteConfigProtocol.verify(envelope, key, floor, now) }
+        // The pinned key, held to the last revision seen.
+        pinned?.let { key -> attempt(key, revision).getOrNull()?.let { return it } }
+        // A key this build trusts: from a fresh count when it replaces another.
+        BUNDLED_KEYS.forEach { key -> attempt(key, if (key == pinned) revision else 0).getOrNull()?.let { return it } }
+        // Nothing pinned yet: the key the server offers, pinned on first use.
+        if (pinned == null) offered()?.let { key -> attempt(key, 0).getOrNull()?.let { return it } }
+        return null
+    }
+
     suspend fun refresh(force: Boolean = false): Boolean = true
 }

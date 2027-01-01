@@ -33,6 +33,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -56,16 +57,31 @@ internal object Addons {
         val admin: Boolean = false,
         /** Turned off by the owner for everyone. */
         val ownerOff: Boolean = false,
+        /** The name of the person's other device it was added on, when it came here by Connect. */
+        val from: String? = null,
     )
 
     @Serializable
-    private data class Saved(val sources: List<Source> = emptyList(), val jioSaavn: Boolean = true, val lossless: Boolean = true)
+    private data class Saved(
+        val sources: List<Source> = emptyList(),
+        val jioSaavn: Boolean = true,
+        val lossless: Boolean = true,
+        /** When the listener last changed the list (see [editedAt]). */
+        val editedAt: Long = 0,
+    )
 
     /** A verified FLAC file for a song: who has it and what it measured. */
     data class Flac(val url: String, val provider: String, val bits: Int, val rate: Int, val durationSec: Double, val headers: Map<String, String> = emptyMap())
 
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
     private var file = File(System.getProperty("user.home"), ".opentune/sources.json")
+    /**
+     * Whether the saved list couldn't be opened this run ([load]): it's left as it is on disk, changes made
+     * meanwhile last until quitting, and Connect doesn't share an empty list in its place. Declared before
+     * the list, as it's set while that loads.
+     */
+    @Volatile var unreadable = false
+        private set
     private val saved = MutableStateFlow(load())
 
     private val _sources = MutableStateFlow(saved.value.sources)
@@ -80,7 +96,30 @@ internal object Addons {
     private val _status = MutableStateFlow("")
     val status: StateFlow<String> = _status.asStateFlow()
 
-    private fun load(): Saved = runCatching { json.decodeFromString<Saved>(file.readText()) }.getOrDefault(Saved())
+    /**
+     * The list, sealed by [SecretVault]: an add-on's address can carry a token, and with Connect the
+     * other devices' add-ons land here too. A list from before, in the clear, is sealed once read.
+     */
+    private fun load(): Saved {
+        val text = SecretVault.read(file)
+        // Sealed, and the key isn't here this run (a locked keyring that didn't answer in time): what's
+        // in it is still the list. Nothing is written over it, and nothing is said to the other devices.
+        unreadable = text == null && SecretVault.isSealed(file)
+        if (unreadable) System.err.println("[addons] the list is sealed and couldn't be opened: kept as it is")
+        return runCatching { json.decodeFromString<Saved>(text!!) }.getOrDefault(Saved())
+            .let { it.copy(sources = it.sources.filterNot { source -> retired(source.url) }) }
+    }
+
+
+    /**
+     * A Monochrome source saved before it was removed: dropped from the list, so songs play from the others.
+     * That is OpenTune's own servers' /monochrome/ manifest and the root one that aliases it. (Literals here:
+     * [load] runs while this object is still being set up.)
+     */
+    fun retired(url: String): Boolean = url.toHttpUrlOrNull()?.let {
+        it.isHttps && it.host in setOf("addon-opentune.rethinknow.in", "opentune-lossless-addon.create-a-new-site-with-sites.workers.dev") &&
+            it.encodedPath in setOf("/monochrome/manifest.json", "/manifest.json")
+    } == true
 
     private fun save(change: (Saved) -> Saved) {
         val next = change(saved.value)
@@ -88,9 +127,10 @@ internal object Addons {
         _sources.value = next.sources
         _jioSaavn.value = next.jioSaavn
         _lossless.value = next.lossless
+        if (unreadable) return
         runCatching {
             file.parentFile.mkdirs()
-            file.writeText(json.encodeToString(Saved.serializer(), next))
+            SecretVault.write(file, json.encodeToString(Saved.serializer(), next))
         }
     }
 
@@ -102,23 +142,65 @@ internal object Addons {
 
     fun setJioSaavn(on: Boolean) = save { it.copy(jioSaavn = on) }
     fun setLossless(on: Boolean) = save { it.copy(lossless = on) }
-    fun setEnabled(id: String, on: Boolean) = save { s -> s.copy(sources = s.sources.map { if (it.id == id) it.copy(enabled = on) else it }) }
-    fun remove(id: String) = save { s -> s.copy(sources = s.sources.filterNot { it.id == id && !it.admin }) }
-    fun move(id: String, by: Int) = save { s ->
+    fun setEnabled(id: String, on: Boolean) = edit { s -> s.copy(sources = s.sources.map { if (it.id == id) it.copy(enabled = on) else it }) }
+    fun remove(id: String) = edit { s -> s.copy(sources = s.sources.filterNot { it.id == id && !it.admin }) }
+    fun move(id: String, by: Int) = edit { s ->
         val list = s.sources.toMutableList()
-        val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@save s
+        val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@edit s
         list.add((i + by).coerceIn(list.indices), list.removeAt(i))
         s.copy(sources = list)
     }
 
+    private val _edits = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    /** Fires when the listener changes the list (adds, removes, switches or moves a source). */
+    val edits: kotlinx.coroutines.flow.SharedFlow<Unit> = _edits
+    /** When the listener last changed the list, by the wall clock; kept with it. */
+    val editedAt: Long get() = saved.value.editedAt
+
+    /** A change the listener made, timed for the person's other devices. */
+    private fun edit(change: (Saved) -> Saved) {
+        save { s -> change(s).let { if (it.sources == s.sources) it else it.copy(editedAt = System.currentTimeMillis()) } }
+        _edits.tryEmit(Unit)
+    }
+
+    /** The person's own add-ons kept here only for the other devices (Connect's add-on sync). */
+    @Volatile var keptForOthers: () -> Int = { 0 }
+
     /** Adds the listener's own add-on, after reading its manifest. */
     suspend fun add(raw: String) {
         val url = manifestUrl(raw)
+        require(!retired(url)) { "NepTune no longer offers this source." }
         val manifest = AddonProtocol.manifest(text(url))
         val now = saved.value.sources
-        require(now.count { !it.admin } < 20) { "Up to 20 sources can be added" }
+        // The person's own add-ons kept here only for the other devices count as well.
+        require(now.count { !it.admin } + keptForOthers() < 20) { "Up to 20 sources can be added" }
         require(now.none { it.url == url }) { "This source is already added" }
-        save { it.copy(sources = it.sources + Source(UUID.randomUUID().toString(), manifest.name, url)) }
+        edit { it.copy(sources = it.sources + Source(UUID.randomUUID().toString(), manifest.name, url)) }
+    }
+
+    // ---- Shared with the person's other devices (see AddonMail) ---------------------
+
+    /** What a source is on every device: "admin:<id>" or "url:<base>"; null for one on this computer itself, never shared. */
+    internal fun syncRef(s: Source): String? = if (s.admin) s.id else runCatching {
+        val base = AddonProtocol.normalize(s.url)
+        // One on this computer or its network is somewhere else on another device: never shared.
+        if (com.opentune.data.connect.AddonSyncRules.shareable(base)) "url:$base" else null
+    }.getOrNull()
+
+    /** The list as the devices share it, in order. */
+    internal fun shared(list: List<Source> = sources.value): List<com.opentune.data.connect.SyncedAddon> = list.mapNotNull { s ->
+        val ref = syncRef(s) ?: return@mapNotNull null
+        if (s.admin) com.opentune.data.connect.SyncedAddon(admin = s.id.removePrefix("admin:"), on = s.enabled)
+        else com.opentune.data.connect.SyncedAddon(url = ref.removePrefix("url:"), name = s.name, on = s.enabled, from = s.from)
+    }
+
+    /** The list another of the person's devices shared, taken here. */
+    internal fun take(incoming: List<com.opentune.data.connect.SyncedAddon>) = save { saved ->
+        saved.copy(sources = com.opentune.data.connect.AddonSyncRules.apply(saved.sources, incoming, ::syncRef, { it.admin }, { s, on -> s.copy(enabled = on) }) { x ->
+            val url = runCatching { manifestUrl(x.url!!) }.getOrNull()
+                ?.takeIf { !retired(it) && com.opentune.data.connect.AddonSyncRules.shareable(it) } ?: return@apply null
+            Source(UUID.randomUUID().toString(), x.name?.take(120)?.ifBlank { null } ?: url.toHttpUrl().host, url, enabled = x.on, from = x.from?.take(60)?.ifBlank { null })
+        })
     }
 
     /** An add-on's manifest address from whatever the listener pasted: its base, or the manifest itself. */
@@ -154,7 +236,7 @@ internal object Addons {
      * it's no longer published; a new one joins at the end, on.
      */
     fun merge(local: List<Source>, published: List<Published>): List<Source> {
-        val incoming = LinkedHashMap(published.associateBy { "admin:${it.id}" })
+        val incoming = LinkedHashMap(published.filterNot { retired(it.url) }.associateBy { "admin:${it.id}" })
         val kept = local.mapNotNull { source ->
             if (!source.admin) return@mapNotNull source
             val update = incoming.remove(source.id) ?: return@mapNotNull null
@@ -325,19 +407,16 @@ internal object AddonPairing {
 
     private fun now(s: Stored) = System.currentTimeMillis() + s.offset
 
-    private fun stored(): Stored? = runCatching { json.decodeFromString<Stored>(file.readText()) }.getOrNull()
+    private fun stored(): Stored? = runCatching { json.decodeFromString<Stored>(SecretVault.read(file)!!) }.getOrNull()
 
     private fun store(value: Stored?) {
         if (value == null) {
-            file.delete()
+            SecretVault.write(file, null)
             _until.value = 0
             return
         }
-        file.parentFile.mkdirs()
-        file.writeText(json.encodeToString(Stored.serializer(), value))
-        // The key signs as this computer: readable by this user only.
-        file.setReadable(false, false); file.setReadable(true, true)
-        file.setWritable(false, false); file.setWritable(true, true)
+        // The key signs as this computer: sealed by the vault with a key the system keeps.
+        SecretVault.write(file, json.encodeToString(Stored.serializer(), value))
         _until.value = value.expires
     }
 

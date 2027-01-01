@@ -58,21 +58,41 @@ class SourcesTest {
 
     @Test fun thePublishedCatalogFoldsInLikeOnThePhone() {
         val published = Addons.publishedOf(
-            """{"sources":[{"id":"mono","name":"Monochrome","url":"https://addon-opentune.rethinknow.in/monochrome/manifest.json","enabled":true},
+            """{"sources":[{"id":"arc","name":"Archive","url":"https://addon-opentune.rethinknow.in/archive/manifest.json","enabled":true},
                {"id":"bad id!","name":"X","url":"https://x.example/manifest.json"},
                {"id":"net","name":"NetEase","url":"https://addon-opentune.rethinknow.in/netease","enabled":false}]}""",
         )
-        assertEquals(listOf("mono", "net"), published.map { it.id })
+        assertEquals(listOf("arc", "net"), published.map { it.id })
         assertEquals("https://addon-opentune.rethinknow.in/netease/manifest.json", published[1].url)
         val mine = Addons.Source("mine", "Mine", "https://mine.example/manifest.json")
         val stale = Addons.Source("admin:gone", "Gone", "https://gone.example/manifest.json", admin = true)
-        val turnedOff = Addons.Source("admin:mono", "Old name", "https://old.example/manifest.json", enabled = false, admin = true)
+        val turnedOff = Addons.Source("admin:arc", "Old name", "https://old.example/manifest.json", enabled = false, admin = true)
         val merged = Addons.merge(listOf(mine, stale, turnedOff), published)
         // Their own source and their "off" stay; the gone one goes; the new one joins, marked off by its owner.
-        assertEquals(listOf("mine", "admin:mono", "admin:net"), merged.map { it.id })
-        assertEquals("Monochrome", merged[1].name)
+        assertEquals(listOf("mine", "admin:arc", "admin:net"), merged.map { it.id })
+        assertEquals("Archive", merged[1].name)
         assertFalse(merged[1].enabled)
         assertTrue(merged[2].ownerOff)
+    }
+
+    @Test fun theRetiredMonochromeSourcesAreDroppedAndOthersStay() {
+        assertTrue(Addons.retired("https://addon-opentune.rethinknow.in/monochrome/manifest.json"))
+        assertTrue(Addons.retired("https://addon-opentune.rethinknow.in/manifest.json"))
+        assertTrue(Addons.retired("https://opentune-lossless-addon.create-a-new-site-with-sites.workers.dev/monochrome/manifest.json"))
+        assertFalse(Addons.retired("https://addon-opentune.rethinknow.in/archive/manifest.json"))
+        assertFalse(Addons.retired("https://other.example/monochrome/manifest.json"))
+        val saved = Addons.Source("admin:mono", "Monochrome", "https://addon-opentune.rethinknow.in/monochrome/manifest.json", admin = true)
+        val mine = Addons.Source("mine", "Mine", "https://mine.example/manifest.json")
+        val published = listOf(Addons.Published("mono", "Monochrome", saved.url, true))
+        assertEquals(listOf("mine"), Addons.merge(listOf(saved, mine), published).map { it.id })
+        // As saved by the old "Use Monochrome" shortcut: gone when the list is read again.
+        val file = Files.createTempFile("sources", ".json").toFile()
+        file.writeText("""{"sources":[{"id":"short","name":"Monochrome","url":"${saved.url}"},{"id":"mine","name":"Mine","url":"${mine.url}"}]}""")
+        try {
+            Addons.useFile(file)
+            assertEquals(listOf("mine"), Addons.sources.value.map { it.id })
+            assertFalse(file.readText().contains("monochrome"))
+        } finally { file.delete() }
     }
 
     @Test fun flacHeadersAreRead() {
@@ -85,9 +105,9 @@ class SourcesTest {
     }
 
     @Test fun onlyTheOfficialServersSearchesAreSigned() {
-        assertTrue(AddonPairing.protects("https://addon-opentune.rethinknow.in/monochrome/search?q=a"))
-        assertFalse(AddonPairing.protects("https://addon-opentune.rethinknow.in/monochrome/manifest.json"))
-        assertFalse(AddonPairing.protects("https://other.example/monochrome/search?q=a"))
+        assertTrue(AddonPairing.protects("https://addon-opentune.rethinknow.in/netease/search?q=a"))
+        assertFalse(AddonPairing.protects("https://addon-opentune.rethinknow.in/netease/manifest.json"))
+        assertFalse(AddonPairing.protects("https://other.example/netease/search?q=a"))
         assertEquals(emptyMap<String, String>(), AddonPairing.headersFor("https://other.example/search?q=a"))
     }
 
@@ -201,12 +221,52 @@ class SourcesTest {
         }
     }
 
-    @Test fun theAddonListIsKeptBetweenRuns() {
-        val file = Files.createTempDirectory("opentune").resolve("sources.json").toFile()
-        Addons.useFile(file)
-        Addons.setJioSaavn(false)
-        Addons.useFile(file)
-        assertFalse(Addons.jioSaavn.value)
-        Addons.setJioSaavn(true)
+    @Test fun theAddonListIsKeptBetweenRunsSealed() {
+        val dir = Files.createTempDirectory("opentune").toFile()
+        SecretVault.start(dir, MemoryKeys())
+        val file = java.io.File(dir, "sources.json")
+        // A list from before the vault, in the clear: read, and sealed once read.
+        file.writeText("""{"sources":[{"id":"mine","name":"Mine","url":"https://mine.example/t0ken/manifest.json"}],"jioSaavn":false}""")
+        try {
+            Addons.useFile(file)
+            assertEquals(listOf("mine"), Addons.sources.value.map { it.id })
+            assertTrue(SecretVault.isSealed(file))
+            assertFalse(file.readBytes().toString(Charsets.ISO_8859_1).contains("t0ken"))
+            Addons.setJioSaavn(true)
+            Addons.useFile(file)
+            assertTrue(Addons.jioSaavn.value)
+            assertEquals(listOf("mine"), Addons.sources.value.map { it.id })
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun aSealedListThatCantBeOpenedIsntWrittenOver() {
+        val dir = Files.createTempDirectory("opentune").toFile()
+        SecretVault.start(dir, MemoryKeys())
+        val file = java.io.File(dir, "sources.json")
+        try {
+            Addons.useFile(file)
+            Addons.useFile(file.also { it.writeText("""{"sources":[{"id":"mine","name":"Mine","url":"https://mine.example/manifest.json"}],"jioSaavn":false}""") })
+            assertTrue(SecretVault.isSealed(file))
+            val sealed = file.readBytes()
+            // The next run's keyring doesn't answer: the list can't be opened, and isn't replaced by an empty one.
+            SecretVault.start(java.io.File(dir, "other").also { it.mkdirs() }, NoKeyring, waitSeconds = 1)
+            Addons.useFile(file)
+            assertTrue(Addons.unreadable)
+            Addons.setJioSaavn(true)
+            assertTrue(sealed.contentEquals(file.readBytes()))
+        } finally { dir.deleteRecursively(); SecretVault.start(Files.createTempDirectory("vault-rest").toFile(), MemoryKeys()) }
+    }
+
+    @Test fun aSessionOnlyChoiceMadeBeforeAddOnsWereNamedIsAskedAgain() {
+        val dir = Files.createTempDirectory("opentune").toFile()
+        try {
+            java.io.File(dir, "vault-choice").writeText("session")
+            SecretVault.start(dir, NoKeyring, waitSeconds = 1)
+            assertEquals(SecretVault.Mode.Undecided, SecretVault.mode.value)
+            SecretVault.choose(SecretVault.Mode.SessionOnly)
+            SecretVault.start(java.io.File(dir, "x").also { it.mkdirs() }, MemoryKeys())
+            SecretVault.start(dir, NoKeyring, waitSeconds = 1)
+            assertEquals(SecretVault.Mode.SessionOnly, SecretVault.mode.value)
+        } finally { dir.deleteRecursively(); SecretVault.start(Files.createTempDirectory("vault-rest").toFile(), MemoryKeys()) }
     }
 }

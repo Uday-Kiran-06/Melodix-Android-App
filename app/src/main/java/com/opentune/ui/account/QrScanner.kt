@@ -1,5 +1,7 @@
 package com.opentune.ui.account
 
+import com.opentune.ui.theme.AppShapes
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -54,7 +56,7 @@ import java.util.concurrent.Executors
 
 /**
  * Scans a QR code with the camera inside the app: the TV's sign-in code, or
- * any OpenTune link. [onCode] gets the code's text once, the first time one
+ * any Melodix link. [onCode] gets the code's text once, the first time one
  * is read. Asks for the camera when it opens; without it, says so.
  */
 @Composable
@@ -75,7 +77,7 @@ fun QrScannerDialog(onDismiss: () -> Unit, onCode: (String) -> Unit) {
             // The square to aim at.
             Box(
                 Modifier.align(Alignment.Center).size(250.dp)
-                    .border(3.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(28.dp)),
+                    .border(3.dp, Color.White.copy(alpha = 0.9f), AppShapes.extraLarge),
             )
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().systemBarsPadding().padding(24.dp),

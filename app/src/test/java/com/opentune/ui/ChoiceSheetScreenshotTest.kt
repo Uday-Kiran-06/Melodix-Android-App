@@ -31,7 +31,6 @@ import com.opentune.ui.components.ChoiceSheet
 import com.opentune.ui.components.FloatingDialog
 import com.opentune.ui.components.SheetButton
 import com.opentune.ui.components.SheetTone
-import com.opentune.ui.player.RemixSheet
 import com.opentune.ui.player.SleepTimerDialog
 import androidx.compose.material3.Text
 import java.io.File
@@ -204,11 +203,6 @@ class ChoiceSheetScreenshotTest {
         }
     }
 
-    @Test fun remix() {
-        show { RemixSheet(onDismiss = {}) }
-        save("remix_sheet")
-    }
-
     /** The song menu opens at half height, and dragging its top takes it up. */
     @Test fun songMenuOpensFull() {
         com.opentune.data.library.LibraryStore.init(compose.activity)
@@ -216,11 +210,11 @@ class ChoiceSheetScreenshotTest {
         val menu = com.opentune.ui.components.SongMenuActions({}, {}, {}, {}, {}, dislike = {})
         show {
             androidx.compose.runtime.CompositionLocalProvider(com.opentune.ui.components.LocalSongMenu provides menu) {
-                com.opentune.ui.components.SongMenuSheet(song.copy(artistId = "UC1", albumId = "MPRE1"), onDismiss = {})
+                com.opentune.ui.components.SongMenuSheet(song.copy(artistId = "UC1", albumId = "MPRE1"), onDismiss = {}, startExpanded = true)
             }
         }
         save("song_menu_full")
-        // It opens at full height, so a row well down the menu is already on screen without any scrolling.
+        // Asked to open at full height (sheets otherwise open at half), a row well down the menu is on screen without any scrolling.
         compose.onNodeWithText("Open album").assertIsDisplayed()
     }
 

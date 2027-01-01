@@ -33,6 +33,38 @@ class ConnectedTest {
     }
 
     @Test
+    fun thePhonesLastFmSignInIsKeptOnlyWithTheKeyThatMadeIt() {
+        val dir = Files.createTempDirectory("lastfm").toFile()
+        val file = java.io.File(dir, "lastfm.json")
+        SecretVault.start(dir, MemoryKeys())
+        LastFmDesktop.useFile(file)
+        try {
+            val key = "b".repeat(32)
+            if (!LastFmDesktop.buildHasKeys) {
+                // Another application's session, and no secret for it here: not kept.
+                assertFalse(LastFmDesktop.adopt(com.opentune.data.account.PairingExtras.LastFm("s3ss", "shiv", key)))
+                assertEquals(null, LastFmDesktop.state.value.session)
+            }
+            // The person's own application, its secret with it: kept, and shown as signed in.
+            assertTrue(LastFmDesktop.adopt(com.opentune.data.account.PairingExtras.LastFm("s3ss", "shiv", key, "c".repeat(32))))
+            val session = LastFmDesktop.state.value.session!!
+            assertEquals("shiv", session.user)
+            assertEquals(key, session.apiKey)
+            if (java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+                assertEquals("rw-------", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(file.toPath())))
+            }
+            // Sealed, so the session key isn't in the file to read.
+            assertTrue(SecretVault.isSealed(file))
+            assertFalse(file.readText().contains("s3ss"))
+            // Signing out here forgets it here.
+            LastFmDesktop.signOut()
+            assertEquals(null, LastFmDesktop.state.value.session)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun aListenIsHalfTheSongOrFourMinutes() {
         assertFalse(LastFmDesktop.isListen(89.0, 180.0))
         assertTrue(LastFmDesktop.isListen(90.0, 180.0))
@@ -53,7 +85,16 @@ class ConnectedTest {
         assertEquals("Rick Astley", card.getString("state"))
         val times = card.getJSONObject("timestamps")
         assertEquals(213_000, times.getLong("end") - times.getLong("start"))
-        assertEquals("https://lh3.googleusercontent.com/abc=w512-h512", card.getJSONObject("assets").getString("large_image"))
+        assertEquals("NepTune", card.getString("name"))
+        val assets = card.getJSONObject("assets")
+        assertEquals("https://lh3.googleusercontent.com/abc=w512-h512", assets.getString("large_image"))
+        // The app's mark on the cover's corner, and alone when there's no cover.
+        assertEquals(DiscordPresence.LOGO_URL, assets.getString("small_image"))
+        assertEquals("NepTune", assets.getString("small_text"))
+        val bare = DiscordPresence.activity(song.copy(thumbnailUrl = null), 0, 0, withType = false)
+        assertEquals(DiscordPresence.LOGO_URL, bare.getJSONObject("assets").getString("large_image"))
+        assertFalse(bare.getJSONObject("assets").has("small_image"))
+        assertFalse(bare.has("name"))
         assertEquals("https://music.youtube.com/watch?v=dQw4w9WgXcQ", card.getJSONArray("buttons").getJSONObject(0).getString("url"))
         // Discord wants at least two characters a line.
         assertEquals(2, DiscordPresence.activity(song.copy(title = "X"), 0, 0, withType = false).getString("details").length)

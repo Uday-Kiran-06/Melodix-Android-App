@@ -3,6 +3,8 @@ package com.opentune.ui.player
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.test.core.app.ApplicationProvider
@@ -39,13 +41,35 @@ class SignalPathScreenshotTest {
         // Into the run, so the light is on its way round the first rings.
         compose.mainClock.advanceTimeBy(700)
         compose.onNodeWithText("TRACK INFO").assertIsDisplayed()
-        compose.onNodeWithText("DECODER").assertIsDisplayed()
+        // The card opens at half height (pulled up for the rest), so the next stage is there below the fold.
+        compose.onNodeWithText("DECODER").assertExists()
         compose.onNodeWithText("HOW IT WAS CHOSEN").assertIsDisplayed()
         val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
         val image = android.graphics.Bitmap.createBitmap(sheet.width, sheet.height, android.graphics.Bitmap.Config.ARGB_8888)
         sheet.draw(android.graphics.Canvas(image))
         File("build/screenshots/signal-path.png").apply { parentFile!!.mkdirs() }.outputStream().use {
             image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    /** Dolby sent on to a receiver never passes through the effects, whatever is switched on. */
+    @Test fun aStreamSentOnEncodedSaysTheEffectsAreBypassed() {
+        AppSettings.init(ApplicationProvider.getApplicationContext())
+        AppSettings.updateUi { it.copy(signalPathStyle = com.opentune.data.settings.SignalPathStyle.TIMELINE) }
+        AppSettings.updatePlayback { it.copy(clarity = true, loudnessNormalization = true) }
+        val before = NerdStats.pipeline.value
+        NerdStats.onPipeline { it.copy(outputSampleRateHz = 48_000, outputEncoding = NerdStats.PASSTHROUGH) }
+        try {
+            compose.mainClock.autoAdvance = false
+            compose.setContent { MaterialTheme(darkColorScheme()) { SignalPathDialog(AudioFormatInfo("E-AC3", 768, 48_000, 6), onDismiss = {}) } }
+            compose.mainClock.advanceTimeBy(700)
+            // Effects and loudness.
+            compose.onAllNodesWithText("Bypassed", substring = true).assertCountEquals(2)
+            compose.onNodeWithText("Clarity", substring = true).assertDoesNotExist()
+            compose.onNodeWithText("Dither", substring = true).assertDoesNotExist()
+        } finally {
+            NerdStats.onPipeline { before }
+            AppSettings.updatePlayback { it.copy(clarity = false) }
         }
     }
 

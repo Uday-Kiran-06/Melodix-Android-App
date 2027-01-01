@@ -33,6 +33,8 @@ class PrecisionAudioSink(
     private val dsp: DspAudioProcessor,
     /** Whether to put out float for a song whose decoder gives this [C] encoding. */
     private val floatWanted: (sourceEncoding: Int) -> Boolean,
+    /** The main player's sink only: it alone feeds the on-screen levels. */
+    private val meterLevels: Boolean = false,
 ) : ForwardingAudioSink(delegate) {
 
     private var precise = false
@@ -46,6 +48,26 @@ class PrecisionAudioSink(
     /** Output [delegate] hasn't taken yet, and the time it starts at. */
     private var pending: ByteBuffer? = null
     private var pendingTimeUs = 0L
+    // The levels' clock: the decoder's stamps run on a base of their own (some
+    // streams start it at a round million seconds). The service notes where
+    // the player jumped to, from the player's own thread; the note pairs with
+    // the head of the next stretch — the first buffers after a flush — and
+    // the base falls out of the pair. The pairing runs on every buffer, heard
+    // or not, so it is already true whenever the lights come on.
+    private var levelsBaseUs = 0L
+    private var awaitingAnchor = true
+    private var skippedUs = 0L
+    private data class SinkFormatKey(
+        val sampleRate: Int,
+        val channelCount: Int,
+        val encoding: Int,
+        val mime: String?,
+        val codecs: String?,
+    )
+    /** The format [dsp] was last set up for; null when it has to be set up again. */
+    private var dspFormat: AudioProcessor.AudioFormat? = null
+    /** The format last handed to the sink; cleared whenever the output is released. */
+    private var configuredSink: SinkFormatKey? = null
 
     /** Whether this format comes through here: linear PCM in an encoding [decode] reads. */
     private fun readable(format: Format) =
@@ -64,17 +86,49 @@ class PrecisionAudioSink(
 
     override fun supportsFormat(format: Format): Boolean = getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
 
+    /**
+     * The DSP runs before Media3 builds the new AudioOutput, so on a new format tell the
+     * main sink's owner which chain it will need before the first buffer is processed.
+     * When the format matches the output already open Media3 reuses it, so the last state
+     * getAudioOutput set is kept instead.
+     */
+    private fun configureMainDsp(key: SinkFormatKey) {
+        if (!meterLevels) return
+        if (key != configuredSink) {
+            com.opentune.playback.nativeout.NativeOutputProvider.onBitPerfectDsp?.invoke(
+                com.opentune.playback.nativeout.NativeOutputProvider.mode != com.opentune.data.settings.BitPerfectOutput.OFF,
+            )
+        }
+        configuredSink = key
+    }
+
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
         val format = audioSinkConfig.format
+        // Consume any offered stream-info depth for this configure even when this output is
+        // not a float carrier, so it cannot leak into a later track from another renderer.
+        val streamBits = if (meterLevels) com.opentune.playback.BitPerfectUsb.takeFloatSourceBits() else 32
+        // A buffer still being written is never left behind here: handleBuffer doesn't let the
+        // decoder's buffer go (so no new format can come) until all of it is written.
         pending = null
+        forwarded = null
         precise = readable(format)
         if (!precise) {
+            dspFormat = null
+            configureMainDsp(SinkFormatKey(format.sampleRate, format.channelCount, format.pcmEncoding, format.sampleMimeType, format.codecs))
             super.configure(audioSinkConfig)
             return
         }
         inputEncoding = format.pcmEncoding
-        // Read as the output opens, so an exclusive USB DAC is set to a format that holds it whole.
-        com.opentune.playback.BitPerfectUsb.sourceEncoding = inputEncoding
+        if (meterLevels) {
+            // Read as the output opens, so an exclusive USB DAC is set to a format that holds it whole.
+            com.opentune.playback.BitPerfectUsb.sourceEncoding = inputEncoding
+            if (inputEncoding == C.ENCODING_PCM_FLOAT) {
+                com.opentune.playback.BitPerfectUsb.sourceBits = streamBits
+            } else {
+                val bits = com.opentune.playback.BitPerfectUsb.bitsOf(inputEncoding)
+                if (bits > 0) com.opentune.playback.BitPerfectUsb.sourceBits = bits.coerceIn(16, 32)
+            }
+        }
         channels = format.channelCount
         sampleRate = format.sampleRate
         val floatFormat = format.buildUpon().setPcmEncoding(C.ENCODING_PCM_FLOAT).build()
@@ -83,9 +137,16 @@ class PrecisionAudioSink(
         } else {
             C.ENCODING_PCM_16BIT
         }
+        configureMainDsp(SinkFormatKey(sampleRate, channels, outputEncoding, null, null))
         dither = Dither16(channels)
-        dsp.configure(AudioProcessor.AudioFormat(sampleRate, channels, C.ENCODING_PCM_FLOAT))
-        dsp.flush()
+        // Songs that follow each other in one format keep the chain as it runs: built anew at each,
+        // it dropped the last few milliseconds of one song and began the next with as much silence.
+        val wanted = AudioProcessor.AudioFormat(sampleRate, channels, C.ENCODING_PCM_FLOAT)
+        if (wanted == dspFormat) dsp.nextSong() else {
+            dsp.configure(wanted)
+            dsp.flush()
+            dspFormat = wanted
+        }
         super.configure(withFormat(audioSinkConfig, format.buildUpon().setPcmEncoding(outputEncoding).build()))
     }
 
@@ -100,6 +161,16 @@ class PrecisionAudioSink(
         return b.build()
     }
 
+    /**
+     * The real sink holds a buffer it took only part of until it's handed that same buffer again
+     * (it checks, and throws otherwise). So a buffer is finished the way it was started: the
+     * decoder's own buffer, passed on untouched, is passed on again untouched; one made here
+     * waits in [pending], and the decoder's buffer it came from isn't let go of until it's all
+     * written, so nothing (a new format, the next buffer) comes in while the real sink holds it.
+     * Whether the effects are needed (a bass swap starting or ending, an equalizer turned on) is
+     * only looked at between buffers: a mix's bass swap turned them on halfway through one,
+     * the real sink was handed a different buffer, and the player stopped with an error.
+     */
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
         if (!precise) return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
         // What was made last time goes first; new input waits until it has.
@@ -107,22 +178,56 @@ class PrecisionAudioSink(
             if (!super.handleBuffer(p, pendingTimeUs, 1)) return false
             pending = null
         }
-        if (!buffer.hasRemaining()) return true
-        if (untouched()) {
-            if (com.opentune.playback.AudioLevels.listening) measure(buffer)
-            return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+        // The decoder's buffer, part written untouched: the rest of it goes the same way.
+        if (forwarded != null) {
+            if (buffer === forwarded) {
+                if (!super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)) return false
+                forwarded = null
+                return true
+            }
+            // A different buffer means the real sink was flushed of the last one.
+            forwarded = null
         }
+        if (!buffer.hasRemaining()) return true
+        // Each buffer is read once, as it first comes: handed back while the output is full,
+        // it was counted again each time, and a moment's quiet read as three times as long.
+        // The levels are tracked here, on the decoder's own samples, before
+        // the effects or the untouched pass alike, and stamped with where in
+        // the song they'll be heard.
+        // Where in the song this buffer starts, or null while the
+        // anchor is still being paired; the orbit's picture anchors
+        // on it, so it is handed to the DSP with the buffer.
+        val songStartUs = if (meterLevels) trackLevels(buffer, presentationTimeUs) else null
+        // The silence meter reads every buffer, the untouched ones too: it used to sit inside
+        // the effects, which an untouched buffer skips, so with no effects on (the default) it
+        // never counted, and a mix never heard a song's ending go silent.
+        // With the buffer's place in the song and the output's (what's heard now), so the
+        // silence is known as it's heard, not only as it's decoded.
+        if (dsp.meter) dsp.measure(buffer, inputEncoding, channels, presentationTimeUs, runCatching { super.getCurrentPositionUs(false) }.getOrDefault(C.TIME_UNSET))
+        if (untouched()) {
+            dsp.passedUntouched()
+            if (super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)) return true
+            forwarded = buffer
+            return false
+        }
+        dsp.bufferSongUs = songStartUs ?: -1L
         val made = process(buffer)
         pending = made
         pendingTimeUs = presentationTimeUs
-        if (super.handleBuffer(made, presentationTimeUs, 1)) pending = null
+        if (!super.handleBuffer(made, presentationTimeUs, 1)) return false
+        pending = null
         return true
     }
 
+    /** The decoder's buffer, passed on untouched, that the real sink has taken only part of. */
+    private var forwarded: ByteBuffer? = null
+
     /** The effects are off and the output is the decoder's own format: nothing to do to the samples. */
     private fun untouched(): Boolean =
-        inputEncoding == outputEncoding && dsp.params.isNeutral &&
-            DspAudioProcessor.masterGain >= 0.999f && !DspAudioProcessor.silenced
+    // A bass swap under way needs the effects, whatever else is on: skipped with them, no
+        // mix traded the bass over unless an equalizer happened to be on.
+        inputEncoding == outputEncoding && dsp.passThroughReady && dsp.bassIdle &&
+                DspAudioProcessor.masterGain >= 0.999f && !DspAudioProcessor.silenced
 
     /** [input], all of it, through the effects and into [out], in the output's encoding. */
     private fun process(input: ByteBuffer): ByteBuffer {
@@ -165,13 +270,44 @@ class PrecisionAudioSink(
         }
     }
 
-    /** The decoder's samples as levels for the on-screen lights, read without moving [buffer]. */
-    private fun measure(buffer: ByteBuffer) {
+    /**
+     * The decoder's samples as levels for the on-screen lights, read
+     * without moving [buffer] — and where in the song the buffer
+     * starts, in microseconds, on the same anchor. Null while the
+     * anchor is still being paired: those buffers have no honest
+     * song position yet.
+     */
+    private fun trackLevels(buffer: ByteBuffer, presentationTimeUs: Long): Long? {
+        // A buffer with no time of its own can't be stamped; it isn't measured.
+        if (presentationTimeUs == androidx.media3.common.C.TIME_UNSET || presentationTimeUs < 0L) return null
         val view = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         val base = view.position()
         val width = bytesPerSample(inputEncoding)
-        if (channels == 0 || width == 0) return
-        com.opentune.playback.AudioLevels.measure(view.remaining() / (channels * width), channels, sampleRate) { i ->
+        if (channels == 0 || width == 0) return null
+        val frames = view.remaining() / (channels * width)
+        if (awaitingAnchor) {
+            val jumpedTo = com.opentune.playback.AudioLevels.takePendingPosition()
+            when {
+                jumpedTo != null -> {
+                    levelsBaseUs = presentationTimeUs - jumpedTo - skippedUs
+                    awaitingAnchor = false
+                }
+                skippedUs > 300_000L -> {
+                    // No jump was noted for this stretch: it began at the song's head.
+                    levelsBaseUs = presentationTimeUs - skippedUs
+                    awaitingAnchor = false
+                }
+                else -> {
+                    // The jump's note is still on its way from the player's
+                    // thread; these buffers wait rather than be mis-placed.
+                    skippedUs += frames * 1_000_000L / sampleRate
+                    return null
+                }
+            }
+        }
+        val songUs = presentationTimeUs - levelsBaseUs
+        if (!com.opentune.playback.AudioLevels.measuring) return songUs
+        com.opentune.playback.AudioLevels.measure(songUs, frames, channels, sampleRate) { i ->
             when (inputEncoding) {
                 C.ENCODING_PCM_16BIT -> view.getShort(base + i * 2) / 32768f
                 C.ENCODING_PCM_FLOAT -> view.getFloat(base + i * 4)
@@ -180,6 +316,7 @@ class PrecisionAudioSink(
                 else -> 0f
             }
         }
+        return songUs
     }
 
     override fun playToEndOfStream() {
@@ -196,14 +333,29 @@ class PrecisionAudioSink(
 
     override fun flush() {
         pending = null
+        forwarded = null
+        awaitingAnchor = true
+        skippedUs = 0L
+        if (meterLevels) {
+            configuredSink = null
+            com.opentune.playback.AudioLevels.flush()
+        }
         if (precise) dsp.flush()
         super.flush()
     }
 
     override fun reset() {
         pending = null
+        forwarded = null
         precise = false
+        awaitingAnchor = true
+        skippedUs = 0L
+        if (meterLevels) {
+            configuredSink = null
+            com.opentune.playback.AudioLevels.flush()
+        }
         dsp.reset()
+        dspFormat = null
         super.reset()
     }
 
@@ -247,10 +399,17 @@ class Dither16(channels: Int) {
     }
 
     fun encode(sample: Float, channel: Int): Short {
-        if (sample == 0f) { error[channel] = 0f; return 0 }
+        if (sample == 0f || !sample.isFinite()) { error[channel] = 0f; return 0 }
         val desired = sample * 32767f + error[channel]
-        val q = Math.round(desired + current).coerceIn(-32768, 32767)
-        error[channel] = desired - q
+        val rounded = Math.round(desired + current)
+        val q = rounded.coerceIn(-32768, 32767)
+        // The carried error is a rounding remainder, never more than
+        // one step: an over-range sample clamps the output, and
+        // carrying the clamped-off part forward would pin every
+        // following sample at full scale while the integrator
+        // unwound. A clamped frame therefore resets the error, and
+        // an ordinary one is clamped to one step either way.
+        error[channel] = if (q != rounded) 0f else (desired - q).coerceIn(-1f, 1f)
         return q.toShort()
     }
 }

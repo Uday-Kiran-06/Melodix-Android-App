@@ -12,12 +12,13 @@ import { sizedArtwork } from '@/lib/artwork';
 import type { Track } from '@/data/music/types';
 import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
+import { telegramFetchText, useTelegramFetch } from '@/telegram/host';
 import { useHasVideo } from '@/state/video';
 import { albumPageFor, artistPageFor } from './nowPlayingLinks';
 import { useScrubber } from './useScrubber';
 
 // The title and each artist: plain until hovered, then underlined on their own.
-export const pageLink = 'cursor-pointer text-start hover:underline focus-visible:underline aria-busy:cursor-progress';
+export const pageLink = 'ot-link cursor-pointer text-start aria-busy:cursor-progress';
 
 /**
  * A name in the LCD that opens a page: a plain link when the page is known,
@@ -104,6 +105,8 @@ export function Lcd() {
     return entry && entry.videoId === s.nowPlaying?.videoId ? entry : null;
   });
   const video = useHasVideo(nowPlaying?.videoId);
+  // A Telegram song in the browser downloads whole before it plays: how far it's got, under its name.
+  const fetching = useTelegramFetch((s) => (s.videoId !== null && s.videoId === nowPlaying?.videoId ? s : null));
   const context = useTrackContextMenu(
     track ??
       (nowPlaying
@@ -178,16 +181,24 @@ export function Lcd() {
           // What went wrong, and the two ways on: load it again, or move to the next song.
           <span className="flex min-w-0 items-center gap-2 type-callout-medium">
             <span className="min-w-0 truncate text-key" title={error ?? undefined}>{error}</span>
-            <button className="flex-none text-primary underline-offset-2 hover:underline" onClick={() => usePlayer.getState().togglePlay()}>
+            <button className="ot-link flex-none text-primary" onClick={() => usePlayer.getState().togglePlay()}>
               Try Again
             </button>
-            <button className="flex-none text-primary underline-offset-2 hover:underline" onClick={() => usePlayer.getState().next()}>
+            <button className="ot-link flex-none text-primary" onClick={() => usePlayer.getState().next()}>
               Skip
             </button>
           </span>
         ) : (
           <span className="truncate type-callout-medium text-secondary">
-            {artist ? <Credits videoId={videoId} line={artist} artists={track?.artists ?? []} /> : status === 'loading' ? 'Loading…' : ''}
+            {fetching ? (
+              <span aria-live="polite">{telegramFetchText(fetching)}</span>
+            ) : artist ? (
+              <Credits videoId={videoId} line={artist} artists={track?.artists ?? []} />
+            ) : status === 'loading' ? (
+              'Loading…'
+            ) : (
+              ''
+            )}
           </span>
         )}
       </div>

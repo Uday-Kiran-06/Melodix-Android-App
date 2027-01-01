@@ -23,7 +23,7 @@ class AddonProtocolTest {
         assertThrows(IllegalArgumentException::class.java) { AddonProtocol.normalize("https://user:password@addon.example") }
     }
     @Test fun acceptsPlainHttpOnlyForAnAddonOnThisDevice() {
-        assertEquals("http://127.0.0.1:8787/monochrome/", AddonProtocol.normalize("http://127.0.0.1:8787/monochrome/manifest.json"))
+        assertEquals("http://127.0.0.1:8787/netease/", AddonProtocol.normalize("http://127.0.0.1:8787/netease/manifest.json"))
         assertEquals("http://localhost:8787/", AddonProtocol.normalize("http://localhost:8787/manifest.json"))
         assertEquals("http://[::1]:8787/", AddonProtocol.normalize("http://[::1]:8787"))
         assertEquals("https://addon.example/", AddonProtocol.normalize("https://addon.example/manifest.json"))
@@ -110,5 +110,27 @@ class AddonProtocolTest {
         assertEquals(3, calls)
         client.stream("t1", parsed, "LOSSLESS", fresh = true)
         assertEquals(4, calls)
+    }
+    @Test fun onlyAnAddonThatAskedIsToldWhichAppIsCalling() = runBlocking {
+        val stream = """{"url":"https://cdn.example/a.flac","codec":"flac"}"""
+        val plain = mutableListOf<String>(); val identified = mutableListOf<String>()
+        fun client() = AddonClient("https://addon.example/",
+            { url -> plain += url; if ("stream" in url) stream else if ("search" in url) """{"tracks":[]}""" else manifest }, { 0L },
+            { url -> identified += url; if ("stream" in url) stream else """{"tracks":[]}""" })
+        // An add-on that didn't ask is asked exactly as before.
+        val quiet = client(); val parsed = quiet.manifest()
+        assertFalse(parsed.identifyClient)
+        quiet.search("song", parsed, "LOSSLESS"); quiet.stream("t1", parsed, "LOSSLESS")
+        assertEquals(3, plain.size); assertTrue(identified.isEmpty())
+        // One that asked is told on search and stream; its manifest is read before anyone knows it asked.
+        plain.clear()
+        val asking = AddonProtocol.manifest(manifest.replace("\"name\"", "\"identifyClient\":true,\"name\""))
+        assertTrue(asking.identifyClient)
+        val told = client(); told.manifest()
+        told.search("song", asking, "LOSSLESS"); told.stream("t1", asking, "LOSSLESS")
+        assertEquals(1, plain.size); assertTrue("manifest.json" in plain.single())
+        assertEquals(2, identified.size)
+        assertFalse(AddonProtocol.manifest(manifest.replace("\"name\"", "\"identifyClient\":0,\"name\"")).identifyClient)
+        assertEquals(mapOf("X-Client" to "NepTune"), AddonHttp.CLIENT)
     }
 }

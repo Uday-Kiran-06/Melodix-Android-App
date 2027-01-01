@@ -2,6 +2,7 @@ package com.opentune.ui.components
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,10 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.FilterChip
 import com.opentune.ui.theme.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +30,9 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import com.opentune.ui.theme.AppIcons
 
 /** Ways to back the project: a star on GitHub. */
 object Support {
@@ -76,11 +76,91 @@ object Support {
 /** A thank-you to the developer: a few suggested sums, or your own, sent from the phone's UPI app. */
 @Composable
 fun SupportDialog(onDismiss: () -> Unit) {
-    onDismiss()
+    val context = LocalContext.current
+    var text by remember { mutableStateOf("99") }
+    val rupees = text.toDoubleOrNull()?.takeIf { it >= 1 && it <= 100_000 }
+    FloatingDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(ImageVector.vectorResource(AppIcons.Favorite), null) },
+        title = { Text("Support Melodix") },
+        text = {
+            Column {
+                Text("Melodix has no ads and nothing to sell. If it has added a little something to your days, a small thank-you helps keep it going, and every one is truly appreciated.")
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Support.AMOUNTS.forEach { a ->
+                        FilterChip(selected = text == a.toString(), onClick = { text = a.toString() }, label = { Text("₹$a") })
+                    }
+                }
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { v -> text = v.filter { it.isDigit() || it == '.' }.take(8) },
+                    singleLine = true,
+                    prefix = { Text("₹") },
+                    label = { Text("Your thank-you") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+                Text(
+                    com.opentune.i18n.Tr.f("Goes to {0}", Support.UPI_ID),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                // Outside India, or without a UPI app: the donation page the dashboard set, if any.
+                com.opentune.data.config.RemoteConfig.state.collectAsState().value
+                com.opentune.data.config.RemoteConfig.current.donate?.let { page ->
+                    androidx.compose.material3.TextButton(
+                        onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, page.toUri())) }; onDismiss() },
+                        modifier = Modifier.padding(top = 4.dp),
+                    ) { Text("Give another way") }
+                }
+            }
+        },
+        confirmButton = {
+            SheetButton(
+                rupees?.let { com.opentune.i18n.Tr.f("Send ₹{0}", if (it % 1.0 == 0.0) it.toLong().toString() else String.format(Locale.ROOT, "%.2f", it)) } ?: com.opentune.i18n.Tr.t("Send"),
+                enabled = rupees != null,
+                onClick = { rupees?.let { Support.pay(context, it) }; onDismiss() },
+            )
+        },
+        dismissButton = { SheetButton("Maybe later", onClick = onDismiss, closes = true) },
+    )
 }
 
-/** Invitations disabled. */
+/** A dismissible monthly invitation: [Support.Invite.STAR] or [Support.Invite.DISCORD]. */
 @Composable
 fun InviteCard(invite: Support.Invite, onDismiss: () -> Unit) {
-    onDismiss()
+    val context = LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(invite) { Support.answered(context, invite, never = false) }
+    fun open(url: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+        onDismiss()
+    }
+    val discord = invite == Support.Invite.DISCORD
+    FloatingDialog(
+        onDismissRequest = onDismiss,
+        icon = { if (discord) Icon(com.opentune.ui.settings.discordLogo, null) else Icon(ImageVector.vectorResource(AppIcons.Star), null) },
+        title = { Text(if (discord) "Come say hi on Discord" else "Made for music. Built together.") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    if (discord) "Talk to other listeners, swap add-ons, report bugs and hear about new features first. It's where Melodix gets shaped."
+                    else "Melodix is free and open source. A star on GitHub helps more listeners find the app, and takes a second."
+                )
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = { open(if (discord) Support.DISCORD else Support.REPO) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = if (discord) androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                        containerColor = com.opentune.ui.settings.DISCORD_BLURPLE, contentColor = androidx.compose.ui.graphics.Color.White,
+                    ) else androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(),
+                ) {
+                    Icon(if (discord) com.opentune.ui.settings.discordLogo else ImageVector.vectorResource(AppIcons.Star), null, Modifier.size(18.dp))
+                    Text(if (discord) "Join the Discord" else "Star on GitHub", Modifier.padding(start = 8.dp))
+                }
+                androidx.compose.material3.TextButton(onClick = { Support.answered(context, invite, never = true); onDismiss() }) {
+                    Text("Don't show again")
+                }
+            }
+        },
+        confirmButton = { SheetButton("Maybe later", onClick = onDismiss, closes = true) },
+    )
 }

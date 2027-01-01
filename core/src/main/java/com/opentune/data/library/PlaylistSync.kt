@@ -47,6 +47,10 @@ object PlaylistSync {
     private val sending = Mutex()
     private var file: File? = null
 
+    /** When a change to each playlist last went, after which YouTube Music may answer with the old order a while. */
+    private val sentAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private const val SETTLE_MS = 2 * 60_000L
+
     private val _pending = MutableStateFlow<List<PlaylistEdit>>(emptyList())
     /** Changes made here and not yet made on YouTube Music, oldest first. */
     val pending: StateFlow<List<PlaylistEdit>> = _pending.asStateFlow()
@@ -91,19 +95,38 @@ object PlaylistSync {
      */
     fun refresh(id: String? = null): Job = scope.launch {
         sending.withLock {
+            // The list the listener just opened is read first, before the
+            // edits still being sent get their turn: its update is the one
+            // being waited on, and a slow send must not hold it up. A list
+            // with edits of its own still waiting is left to the pass after
+            // the send, exactly as before.
+            var pulledFirst = false
+            val target = id?.let { wanted -> LibraryStore.playlists.value.firstOrNull { it.id == wanted && it.remoteId != null } }
+            if (target != null && AccountStore.signedIn.value && !isWaiting(target.id)) {
+                pull(target)
+                pulledFirst = true
+            }
             send()
             if (!AccountStore.signedIn.value) return@withLock
             val linked = LibraryStore.playlists.value.filter { it.remoteId != null && (id == null || it.id == id) }
             for (p in linked) {
+                if (p.id == id && pulledFirst) continue
                 if (isWaiting(p.id)) continue
-                try {
-                    LibraryStore.applyRemote(p.id, MusicRepository.remotePlaylist(p.remoteId ?: continue))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w(TAG, "Couldn't read ${p.name} from YouTube Music", e)
-                }
+                pull(p)
             }
+        }
+    }
+
+    /** Brings one linked playlist up to date with what YouTube Music has. */
+    private suspend fun pull(p: LocalPlaylist) {
+        try {
+            val remote = MusicRepository.remotePlaylist(p.remoteId ?: return)
+            val settled = System.currentTimeMillis() - (sentAt[p.id] ?: 0L) !in 0 until SETTLE_MS
+            LibraryStore.applyRemote(p.id, remote, followOrder = settled)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't read ${p.name} from YouTube Music", e)
         }
     }
 
@@ -197,7 +220,10 @@ object PlaylistSync {
         runCatching {
             val tmp = File(f.parentFile, "playlist-sync.json.tmp")
             tmp.writeText(json.encodeToString(ListSerializer(PlaylistEdit.serializer()), next))
-            check(tmp.renameTo(f))
+            if (!tmp.renameTo(f)) {
+                f.delete()
+                check(tmp.renameTo(f))
+            }
         }.onFailure { Log.w(TAG, "Couldn't save the playlist changes still to send", it) }
     }
 
@@ -223,7 +249,10 @@ object PlaylistSync {
                 busy = null
             }
             when {
-                error == null -> change { SyncQueue.done(it, edit.seq) }
+                error == null -> {
+                    sentAt[edit.playlist] = System.currentTimeMillis()
+                    change { SyncQueue.done(it, edit.seq) }
+                }
                 SyncQueue.isTransient(error) -> {
                     Log.w(TAG, "Playlist changes wait for later: ${error.message}")
                     return

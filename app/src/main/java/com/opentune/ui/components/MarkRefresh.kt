@@ -38,12 +38,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.dp
 import com.opentune.data.settings.AppSettings
 import com.opentune.ui.theme.songAccents
@@ -52,7 +50,7 @@ import kotlin.math.sin
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * Pull to refresh with the OpenTune mark. Pulling brings the mark in and
+ * Pull to refresh with the Melodix mark. Pulling brings the mark in and
  * fills it with the accent from left to right, the page coming down after
  * the finger with some give; passing the line gives a tick and a pop. While
  * it loads, the mark sways like a sound wave with light running across it;
@@ -64,12 +62,24 @@ fun MarkRefreshBox(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * What the page paints behind itself (a washed page's colours): it stays put as the page
+     * comes down, so the room the pull opens above the page shows the page's own backdrop
+     * running on up under the status bar, not a plain band.
+     */
+    backdrop: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val state = rememberPullToRefreshState()
     val still = AppSettings.ui.collectAsState().value.reduceAnimation
     val haptics = rememberHaptics()
-    val loading by androidx.compose.runtime.rememberUpdatedState(isRefreshing)
+    // Only a refresh the person pulled for shows the mark and holds the page down for it. One the
+    // page starts on its own (coming back to it, say) loads quietly underneath: shown, the mark
+    // slid in over whatever was at the top of the page without the page moving to make room.
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(isRefreshing) { if (!isRefreshing) pulled = false }
+    val showing = isRefreshing && pulled
+    val loading by androidx.compose.runtime.rememberUpdatedState(showing)
     // A tick as the pull passes the line (not as the indicator settles while loading).
     LaunchedEffect(state) {
         snapshotFlow { state.distanceFraction >= 1f }.distinctUntilChanged().collect { past ->
@@ -80,7 +90,7 @@ fun MarkRefreshBox(
     // back up, so the mark doesn't sit over the content scrolling under it.
     var tucked by remember { mutableStateOf(false) }
     val tuck by androidx.compose.animation.core.animateFloatAsState(if (tucked) 1f else 0f, tween(220), label = "tuck")
-    LaunchedEffect(isRefreshing) { if (!isRefreshing) tucked = false }
+    LaunchedEffect(showing) { if (!showing) tucked = false }
     val watchScroll = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -90,12 +100,13 @@ fun MarkRefreshBox(
         }
     }
     PullToRefreshBox(
-        isRefreshing = isRefreshing,
-        onRefresh = { haptics.press(); onRefresh() },
+        isRefreshing = showing,
+        onRefresh = { pulled = true; haptics.press(); onRefresh() },
         state = state,
         modifier = modifier,
-        indicator = { MarkIndicator(state, isRefreshing, still, Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = 1f - tuck }) },
+        indicator = { MarkIndicator(state, showing, still, Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = 1f - tuck }) },
     ) {
+        backdrop?.invoke(this)
         // The page follows the pull, slowing as it goes, and holds a little down while loading.
         Box(
             Modifier
@@ -128,10 +139,10 @@ private fun MarkIndicator(state: PullToRefreshState, refreshing: Boolean, still:
             }
         }
     }
-    val t = if (refreshing && !still) {
-        val v by rememberInfiniteTransition(label = "refresh").animateFloat(0f, 1f, infiniteRepeatable(tween(1_100, easing = LinearEasing), RepeatMode.Restart), label = "sway")
-        v
-    } else 0f
+    // Read while drawing, so the sway redraws the mark without composing it on each frame.
+    val swayClock = if (refreshing && !still) {
+        rememberInfiniteTransition(label = "refresh").animateFloat(0f, 1f, infiniteRepeatable(tween(1_100, easing = LinearEasing), RepeatMode.Restart), label = "sway")
+    } else null
     Canvas(
         modifier
             .windowInsetsPadding(WindowInsets.statusBars)
@@ -153,31 +164,30 @@ private fun MarkIndicator(state: PullToRefreshState, refreshing: Boolean, still:
         val s = minOf(size.width / mw, size.height / mh)
         val ox = (size.width - mw * s) / 2f - MARK_LEFT * s
         val oy = (size.height - mh * s) / 2f - MARK_TOP * s
+        val t = swayClock?.value ?: 0f
         val fill = if (refreshing) 1f else state.distanceFraction.coerceIn(0f, 1f)
         // While loading, it sways as a wave runs through it.
         val sway = if (refreshing && !still) 1f + 0.12f * sin(2f * PI.toFloat() * t) else 1f
         translate(ox, oy) {
             // Scaled from the corner to fit, then the sway stretches it about its own middle.
             scale(s, s, pivot = Offset.Zero) {
-                scale(1f, sway, pivot = Offset((MARK_LEFT + MARK_RIGHT) / 2f, (MARK_TOP + MARK_BOTTOM) / 2f)) {
-                    drawPath(mark, faint)
-                    // Filled with the accent from the left as the pull goes on.
-                    clipRect(right = MARK_LEFT + mw * fill) {
-                        drawPath(mark, Brush.horizontalGradient(listOf(ink, inkEnd), startX = MARK_LEFT, endX = MARK_RIGHT))
-                    }
-                    if (refreshing && !still) {
-                        val x = MARK_LEFT - 20f + (mw + 40f) * t
-                        drawPath(
-                            mark,
-                            Brush.linearGradient(
-                                listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.75f), Color.White.copy(alpha = 0f)),
-                                start = Offset(x - 12f, 40f),
-                                end = Offset(x + 12f, 68f),
-                            ),
-                        )
-                    }
+            scale(1f, sway, pivot = Offset((MARK_LEFT + MARK_RIGHT) / 2f, (MARK_TOP + MARK_BOTTOM) / 2f)) {
+                drawPath(mark, faint)
+                // Filled with the accent from the left as the pull goes on.
+                clipRect(right = MARK_LEFT + mw * fill) {
+                    drawPath(mark, Brush.horizontalGradient(listOf(ink, inkEnd), startX = MARK_LEFT, endX = MARK_RIGHT))
                 }
+                if (refreshing && !still) {
+                    val x = MARK_LEFT - 20f + (mw + 40f) * t
+                    drawPath(
+                        mark,
+                        Brush.linearGradient(listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.75f), Color.White.copy(alpha = 0f)), start = Offset(x - 12f, 40f), end = Offset(x + 12f, 68f)),
+                    )
+                }
+            }
             }
         }
     }
 }
+
+

@@ -35,6 +35,9 @@ class CastMirror(private val context: Context, private val player: Player, priva
     /** When a command last went to the device; its reports lag behind for a moment after. */
     private var commandAt = 0L
     private var stuckJob: Job? = null
+    private var errorJob: Job? = null
+    /** Where the song being looked up for the device is to start; a seek meanwhile moves it. Null once it's sent. */
+    private var startAt: Long? = null
 
     val active: Boolean get() = receiver != null
 
@@ -48,35 +51,80 @@ class CastMirror(private val context: Context, private val player: Player, priva
         statusJob = scope.launch { r.status.collect(::onRemote) }
     }
 
-    /** Stops mirroring; with [resume], the phone picks up where the device was. */
-    fun detach(resume: Boolean = true) {
+    /**
+     * Stops mirroring; with [resume], the phone picks up where the device was.
+     * With [playOn], the phone goes on playing out loud (casting stopped on
+     * purpose: the device was told to stop); without it, the phone is left
+     * paused there, still silenced while it pauses.
+     */
+    fun detach(resume: Boolean = true, playOn: Boolean = true) {
         val r = receiver ?: return
         val last = r.status.value
         statusJob?.cancel()
         loadJob?.cancel()
+        stuckJob?.cancel()
+        errorJob?.cancel()
         player.removeListener(this)
         receiver = null
         loadedId = null
-        DspAudioProcessor.silenced = false
-        if (resume && last.mediaId == player.currentMediaItem?.mediaId && last.state in listOf(RemoteState.PLAYING, RemoteState.PAUSED)) {
+        startAt = null
+        // Paused before the sound comes back, so not a moment of it reaches the speaker.
+        if (!playOn) player.pause()
+        if (resume && last.mediaId == player.currentMediaItem?.mediaId && last.positionKnown &&
+            last.state in listOf(RemoteState.PLAYING, RemoteState.PAUSED)) {
             player.seekTo(last.positionNow())
         }
-        if (waiting) player.play()
+        if (playOn && waiting) player.play()
         waiting = false
+        DspAudioProcessor.silenced = false
+    }
+
+    /**
+     * The device dropped out on its own: its connection closed, or it was
+     * taken over. That doesn't mean it stopped: a Chromecast plays on what it
+     * was given from its buffer, and one that can't be reached can't be told
+     * to stop. So the phone doesn't take over out loud on top of it; it's
+     * left paused at the device's place, to be played again by hand.
+     */
+    private fun lose(r: Receiver) {
+        com.opentune.data.DebugLog.w(TAG, "${r.name} went away while casting; the phone stays paused")
+        detach(resume = true, playOn = false)
+        Cast.lost(r)
     }
 
     private fun load(item: MediaItem, positionMs: Long, play: Boolean) {
         val r = receiver ?: return
         loadedId = item.mediaId
         commandAt = SystemClock.elapsedRealtime()
+        startAt = positionMs
         loadJob?.cancel()
+        errorJob?.cancel()
         loadJob = scope.launch {
-            val media = Cast.mediaFor(context, item, r)
+            // Casting can end while the song is looked up (the device gone, its server
+            // stopped); that's no reason to crash, which would leave the device playing alone.
+            val media = try {
+                Cast.mediaFor(context, item, r)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.opentune.data.DebugLog.w(TAG, "couldn't cast ${item.mediaId}", e)
+                null
+            }
+            if (receiver !== r) return@launch
             if (media == null) {
                 Cast.say(com.opentune.i18n.Tr.f("Can't cast {0}", item.mediaMetadata.title ?: com.opentune.i18n.Tr.t("this song")))
                 return@launch
             }
-            r.load(media, positionMs, play)
+            val from = startAt ?: positionMs
+            startAt = null
+            try {
+                r.load(media, from, play)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.opentune.data.DebugLog.w(TAG, "${r.name} didn't take ${item.mediaId}", e)
+                return@launch
+            }
             // The next song's stream is looked up now, so skipping to it doesn't wait for that.
             nextItem()?.let { Cast.warm(it) }
         }
@@ -103,7 +151,9 @@ class CastMirror(private val context: Context, private val player: Player, priva
             if (mediaItem != null) send { seek(0) }
             return
         }
-        load(mediaItem, 0, player.playWhenReady || waiting)
+        // The song before came to its end: from the start. Otherwise where the phone is: a place it was
+        // left at, or the same song on another stream, which started over on the device.
+        load(mediaItem, if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) 0 else player.currentPosition, player.playWhenReady || waiting)
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -116,13 +166,15 @@ class CastMirror(private val context: Context, private val player: Player, priva
         if (following || reason != Player.DISCONTINUITY_REASON_SEEK) return
         if (newPosition.mediaItemIndex != oldPosition.mediaItemIndex) return // a new song, loaded by onMediaItemTransition
         val to = newPosition.positionMs
+        // Not sent yet: the song goes there from the start. The device would take a seek for the song before.
+        if (startAt != null) { startAt = to; return }
         send { seek(to) }
     }
 
     private fun onRemote(s: RemoteStatus) {
         val r = receiver ?: return
         if (s.state == RemoteState.GONE) {
-            Cast.lost(r)
+            lose(r)
             return
         }
         val current = player.currentMediaItem?.mediaId
@@ -167,15 +219,24 @@ class CastMirror(private val context: Context, private val player: Player, priva
             RemoteState.FINISHED -> if (!settling) {
                 if (player.hasNextMediaItem()) player.seekToNextMediaItem() else follow { player.pause() }
             }
-            RemoteState.ERROR -> if (!settling) {
+            RemoteState.ERROR -> if (settling) {
+                // Refused at once, and nothing more is heard of it: looked at again, or it stays silent for good.
+                errorJob?.cancel()
+                errorJob = scope.launch {
+                    kotlinx.coroutines.delay(SETTLE_MS)
+                    if (receiver === r && r.status.value == s) onRemote(s)
+                }
+            } else {
+                stuckJob?.cancel()
                 Cast.say(com.opentune.i18n.Tr.f("{0} couldn't play {1}", r.name, player.mediaMetadata.title ?: com.opentune.i18n.Tr.t("this song")))
-                if (player.hasNextMediaItem()) player.seekToNextMediaItem()
+                if (player.hasNextMediaItem()) player.seekToNextMediaItem() else waiting = false
             }
             else -> Unit
         }
     }
 
     private companion object {
+        const val TAG = "CastMirror"
         /** How long after a command the device's reports are taken as out of date. */
         const val SETTLE_MS = 2_500L
         /** How far apart the phone and the device may get before the phone moves. */

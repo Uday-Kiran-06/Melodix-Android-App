@@ -13,7 +13,9 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -182,7 +184,7 @@ object StreamResolver {
                 builder.header(
                     "User-Agent",
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-                        "(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+                            "(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
                 )
             }
 
@@ -204,7 +206,7 @@ object StreamResolver {
                 TrackLog.w(
                     TAG,
                     "extractor fetch FAILED after ${SystemClock.elapsedRealtime() - requestStart}ms " +
-                        "${request.httpMethod()} ${request.url()}: ${e.javaClass.simpleName}: ${e.message}",
+                            "${request.httpMethod()} ${request.url()}: ${e.javaClass.simpleName}: ${e.message}",
                 )
                 throw e
             }
@@ -333,6 +335,295 @@ object StreamResolver {
         return stream.url
     }
 
+    /**
+     * As [resolve], for a song nobody waits for yet: not asked while it, or everything, failed a
+     * moment ago ([NotNowException]). On a connection that answered nothing, the songs ahead were
+     * looked up again and again for hours, each walk over a minute of requests.
+     */
+    suspend fun resolveAhead(videoId: String): String {
+        if (recent[videoId]?.let { SystemClock.elapsedRealtime() - it.at < URL_TTL_MS } != true && !later.due(videoId)) throw com.opentune.data.NotNowException()
+        return resolve(videoId)
+    }
+
+    private val later = com.opentune.data.TryLater(SystemClock::elapsedRealtime)
+
+    /** Whether the last lookups all failed, so work ahead of need waits. */
+    internal val struggling: Boolean get() = later.allWait
+
+    /** Another network: what failed on the last one is worth asking for again. */
+    internal fun onNetworkChanged() = later.networkChanged()
+
+    /**
+     * The playable URL of [videoId]'s best video-only format, or null when no
+     * client offers one that unlocks. Video-only, not the muxed file: the
+     * muxed formats ride the clients whose copies are signature-ciphered,
+     * while the video-only ones are served by the same clients that hand the
+     * app its unciphered audio. The picture plays merged over the song's own
+     * stream (see PlaybackService), so it needs no audio of its own. The
+     * InnerTubeX engine is asked before the walk: its streams carry PoTokens
+     * and play under the bot flags that stand the plain clients down, while
+     * a walk-minted video URL can pass its own probe and still be refused
+     * when the player opens it. The walk is the same one [resolve] makes,
+     * so an age gate or a burned visitor id costs a video switch no more
+     * than a song start.
+     *
+     * [cap] is a size the listener chose (see [VideoQuality]): the best
+     * picture at or under it plays, whatever the connection's estimate says.
+     * [VideoQuality.AUTO] leaves the choice to the connection, as before.
+     */
+    suspend fun resolveVideo(videoId: String, cap: Int = VideoQuality.AUTO): String? {
+        // An art track's picture is its linked music video's.
+        links[videoId]?.let { return resolveVideo(it.videoId, cap) }
+        // After a video URL is refused, one fresh resolve is allowed with the
+        // refused client stood down. A second refusal at the same size fails
+        // fast on the player's own retries until this refusal state is cleared.
+        if (isVideoPlaybackBlocked(videoId, cap)) {
+            TrackLog.d(TAG, "Video for $videoId at cap $cap was refused twice in playback; not resolving it again until asked")
+            return null
+        }
+        init
+        unplayableReason(videoId)?.let { return null }
+        // The picture is picked for the connection asking: a stream this
+        // network cannot feed only stalls, so the best format here is the
+        // heaviest the connection can sustain, not the tallest one going.
+        val ceiling = videoCeiling(videoId, cap)
+        videoUrls[videoId]?.let { url ->
+            if (heldVideoFits(videoId, cap, ceiling)) return url
+            // The held picture is heavier than this connection, or another
+            // size was chosen: forget it and resolve again.
+            forgetVideo(videoId)
+        }
+        return coalescedResolveVideo(videoId, cap, ceiling)
+    }
+
+    /**
+     * One resolve per video and size at a time. The playback service's warm-up
+     * and the player's prefetch ask for the same song together; sharing the
+     * flight avoids duplicate InnerTubeX extractions and whichever-finishes-last
+     * overwriting the other's held URL.
+     */
+    private suspend fun coalescedResolveVideo(videoId: String, cap: Int, ceiling: Int): String? {
+        val key = "$videoId|$cap"
+        videoFlights[key]?.let { return it.await() }
+        val resolve = resolverScope.async(TrackLog.about(videoId), start = CoroutineStart.LAZY) {
+            resolveVideoUncached(videoId, cap, ceiling)
+        }
+        val running = videoFlights.putIfAbsent(key, resolve)
+        if (running != null) {
+            resolve.cancel()
+            return running.await()
+        }
+        resolve.invokeOnCompletion { videoFlights.remove(key, resolve) }
+        resolve.start()
+        return resolve.await()
+    }
+
+    private suspend fun resolveVideoUncached(videoId: String, cap: Int, ceiling: Int): String? {
+        var answered = false
+        var offered = false
+        // Off the caller's thread, for the same reason as [videoAvailable]:
+        // the walk's probes are raw network calls, and a main-thread caller
+        // would have every one of them killed and conclude nothing is usable.
+        val picked = withContext(Dispatchers.IO) {
+            val x = innerTubeXVideo(videoId, ceiling, cap)
+            if (x != null) x.url to x.kbps
+            else playerStream(videoId, select = { response ->
+                answered = true
+                rememberVideo(response)
+                val pictures = rankVideoForPlayback(response, ceiling, cap)
+                if (pictures.isNotEmpty()) offered = true
+                pictures
+            })?.let { it.url to it.kbps }
+        }
+        if (picked == null) {
+            if (answered && !offered) noVideo += videoId
+            return null
+        }
+        holdVideo(videoId, picked.first, picked.second, cap)
+        VideoAvailability.remember(videoId, true)
+        return picked.first
+    }
+
+    /**
+     * The sizes [videoId]'s picture can be chosen at: Auto first, then each
+     * size it is offered at that this phone can decode, tallest first. Only
+     * Auto until a response or an extraction has said what it offers.
+     */
+    fun videoChoices(videoId: String): List<Int> = VideoQuality.choices(videoOffers[links[videoId]?.videoId ?: videoId].orEmpty())
+
+    /**
+     * Forgets [videoId]'s held picture after it failed to play, so the next
+     * switch to the video resolves a fresh one. The step-down cap stays: the
+     * connection that needed it hasn't changed.
+     */
+    fun forgetVideo(videoId: String) {
+        videoUrls.remove(videoId)
+        videoKbps.remove(videoId)
+        videoCaps.remove(videoId)
+    }
+
+    /**
+     * Whether a held picture for [videoId] can be reused at [cap] and [ceiling]
+     * without resolving again. A held URL is tied to the size it was resolved for
+     * and rejected when it is heavier than the connection asking now.
+     */
+    internal fun heldVideoFits(videoId: String, cap: Int, ceiling: Int): Boolean {
+        if (!videoUrls.containsKey(videoId)) return false
+        if ((videoCaps[videoId] ?: VideoQuality.AUTO) != cap) return false
+        val kbps = videoKbps[videoId]
+        return kbps == null || kbps <= ceiling
+    }
+
+    /** Whether a probed picture URL is already held for [videoId], following an art track's link. */
+    fun hasHeldVideo(videoId: String): Boolean = videoUrls.containsKey(links[videoId]?.videoId ?: videoId)
+
+    /**
+     * Resolves and holds [videoId]'s picture at the light start size the first
+     * Video tap asks for, so that tap reuses it instead of resolving again.
+     * Does nothing when a URL is already held.
+     */
+    suspend fun prefetchVideo(videoId: String) {
+        if (hasHeldVideo(videoId)) return
+        resolveVideo(videoId, cap = VideoQuality.START)
+    }
+
+    /** The bitrate ceiling for [videoId]'s picture at [cap], matching what [resolveVideo] applies. */
+    private fun videoCeiling(videoId: String, cap: Int): Int =
+        if (cap > VideoQuality.AUTO) Int.MAX_VALUE
+        else minOf(AppSettings.videoCeilingKbps(), videoStepCaps[videoId] ?: Int.MAX_VALUE,
+            if (com.opentune.data.DataPolicy.saving()) SAVING_VIDEO_KBPS else Int.MAX_VALUE)
+
+    /** Saving data, the most Auto spends on a picture: about 480p. A size chosen by hand is played as chosen. */
+    private const val SAVING_VIDEO_KBPS = 1_100
+
+    /** Holds a probed picture URL, its bitrate and the size it was chosen for. */
+    internal fun holdVideo(videoId: String, url: String, kbps: Int, cap: Int) {
+        videoUrls[videoId] = url
+        videoKbps[videoId] = kbps
+        videoCaps[videoId] = cap
+    }
+
+    /**
+     * Clears playback refusals for [videoId], so the next resolve is fresh
+     * again. For an art track the held URL is under its linked video's id.
+     */
+    fun clearVideoRefusal(videoId: String) {
+        videoRefusals.remove(videoId)
+        links[videoId]?.let { videoRefusals.remove(it.videoId) }
+    }
+
+    /**
+     * A held video URL opened successfully in playback, so the refusal episode
+     * before it is over. A later refusal — an expired URL or a network change —
+     * is a new episode and gets its own fresh resolve instead of failing fast
+     * on the previous one's count.
+     */
+    fun onPlaybackOpened(url: String) {
+        videoUrls.filterValues { it == url }.keys.forEach { videoId -> clearVideoRefusal(videoId) }
+    }
+
+    /** Visible for tests: how many playback refusals have been recorded for [videoId] at [cap]. */
+    internal fun videoRefusalCount(videoId: String, cap: Int): Int =
+        videoRefusals[videoId]?.get(cap) ?: 0
+
+    /** Whether playback refusals for [videoId] at [cap] have reached the fail-fast limit. */
+    internal fun isVideoPlaybackBlocked(videoId: String, cap: Int): Boolean =
+        videoRefusalCount(videoId, cap) >= VIDEO_REFUSALS_BEFORE_FAIL_FAST
+
+    /** Visible for tests: whether a probed URL is currently held for [videoId]. */
+    internal fun holdsResolvedVideo(videoId: String): Boolean = videoUrls.containsKey(videoId)
+
+    /** Visible for tests: whether [client] has been stood down for [videoId]. */
+    internal fun isClientStoodDown(videoId: String, client: PlayerClient): Boolean = isStoodDown(videoId, client)
+
+    /**
+     * Steps [videoId]'s picture down after a stall: the held stream is
+     * forgotten and the next resolve is capped near the rung under the one
+     * that stalled, for the rest of the session. False when there is no
+     * held stream to judge by, or the picture is already at the lightest
+     * rung worth showing — a connection that can't hold that won't be
+     * fixed by another swap.
+     */
+    fun stepDownVideo(videoId: String): Boolean {
+        val servedKbps = videoKbps[videoId] ?: return false
+        if (servedKbps <= VIDEO_STEP_FLOOR_KBPS) return false
+        videoStepCaps[videoId] = (servedKbps * 55 / 100).coerceAtLeast(VIDEO_STEP_FLOOR_KBPS)
+        forgetVideo(videoId)
+        return true
+    }
+
+    /**
+     * The video side of the InnerTubeX engine. The clients that keep audio
+     * playing under a bot flag carry PoTokens, and their extraction includes
+     * the music video; the plain client walk has neither advantage, so this
+     * is asked first and the walk only when it finds nothing. Probed and
+     * excluded exactly like its audio streams.
+     */
+    private suspend fun innerTubeXVideo(
+        videoId: String,
+        maxKbps: Int = Int.MAX_VALUE,
+        cap: Int = VideoQuality.AUTO,
+    ): InnerTubeXResolver.Extracted? {
+        val skip = mutableSetOf<String>()
+        // A size chosen is asked for as it is, by literal height: an upright clip's 720p is
+        // 1280 tall. Auto is never taller than 1080p: a phone shows no more of it, and a 4K
+        // picture (13 Mbps) stalled with nothing more arriving. One over the connection's
+        // ceiling is asked for again, shorter: it went to the walk instead, whose clients
+        // googlevideo then refused, and no picture came at all.
+        val offers = videoOffers[videoId].orEmpty()
+        val heights = ArrayDeque<Int?>(
+            (if (cap > VideoQuality.AUTO) listOf(cap) else VIDEO_HEIGHTS).map { VideoQuality.heightCap(offers, it) },
+        )
+        var height = heights.removeFirst()
+        repeat(INNERTUBEX_ATTEMPTS + VIDEO_HEIGHTS.size) {
+            val found = try {
+                withTimeoutOrNull(INNERTUBEX_TIMEOUT_MS) { InnerTubeXResolver.extractVideo(videoId, skip, height) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // Errors as well as exceptions: third-party code, and a
+                // linkage error here must not take the track down with it.
+                TrackLog.w(TAG, "InnerTubeX video failed for $videoId: ${e.javaClass.simpleName}: ${e.message}")
+                return null
+            } ?: return null
+            rememberOffers(videoId, found)
+            if (!VideoDecoders.canPlay(found.mimeType, found.width, found.height)) {
+                // A picture this phone has no decoder for: the walk below ranks the formats
+                // itself and keeps to the ones it can show.
+                TrackLog.w(TAG, "InnerTubeX video for $videoId is ${found.mimeType} at ${found.width}x${found.height}, which this phone can't decode")
+                return null
+            }
+            val rung = VideoQuality.rungOf(found.width, found.height)
+            if (cap > VideoQuality.AUTO && rung > cap && videoOffers[videoId].orEmpty().any { VideoQuality.rungOf(it.width, it.height) in 1..cap }) {
+                // Taller than the size chosen, though a smaller one is offered: the walk picks by size.
+                TrackLog.d(TAG, "InnerTubeX video for $videoId is ${rung}p, over the ${cap}p chosen; the walk picks instead")
+                return null
+            }
+            if (probe(found.url, expectVideo = true) == Probe.OK) {
+                if (found.kbps > maxKbps) {
+                    // Playable, but heavier than the asking connection can
+                    // feed: not a refusal, so the client keeps its standing.
+                    // The same engine is asked for a shorter picture; past the
+                    // shortest, the caller falls back to the walk, whose ladder
+                    // is ranked under the same ceiling.
+                    height = heights.removeFirstOrNull()
+                    if (height == null) {
+                        TrackLog.d(TAG, "InnerTubeX video for $videoId at ${found.kbps} kbps is over the ${maxKbps} kbps ceiling; the walk picks instead")
+                        return null
+                    }
+                    TrackLog.d(TAG, "InnerTubeX video for $videoId at ${found.kbps} kbps is over the ${maxKbps} kbps ceiling; asking for ${height}p")
+                    return@repeat
+                }
+                TrackLog.d(TAG, "InnerTubeX served video for $videoId via ${found.clientName} at ${found.kbps} kbps, ${rung}p")
+                holdVideo(videoId, found.url, found.kbps, cap)
+                return found
+            }
+            InnerTubeXResolver.exclude(videoId, found.profileId)
+            skip += found.profileId
+        }
+        return null
+    }
+
     // ---- Quality upgrade ------------------------------------------------------
 
     /** The stream each track started on, so a better one can be recognised. */
@@ -358,6 +649,12 @@ object StreamResolver {
         return kbps - current.score() >= UPGRADE_MIN_GAIN
     }
 
+    /** What an account was asked: whose it was, the quality allowed, and the score of the stream to beat. */
+    private data class UpgradeAsk(val account: Int, val maxKbps: Int, val score: Double)
+
+    /** Songs the account had nothing better for, with what was asked. */
+    private val noUpgrade = ConcurrentHashMap<String, UpgradeAsk>()
+
     /**
      * Looks for a clearly better copy of [videoId] than the one it started on:
      * the signed-in account's own formats (Premium's 256 kbps Opus and AAC
@@ -365,20 +662,30 @@ object StreamResolver {
      * "Clearly" is [UPGRADE_MIN_GAIN] in AAC-equivalent kbps, so a swap is
      * always one you can hear. Every candidate is probed like any stream.
      *
+     * An answer of "nothing better" is remembered while the app runs, for the stream it was about:
+     * a song on repeat asked again at the start of every play.
+     *
      * @return true when an upgrade is pinned for [resolveUpgrade].
      */
     suspend fun findUpgrade(videoId: String, force: Boolean = false): Boolean = withContext(TrackLog.about(videoId)) {
         val current = served[videoId] ?: return@withContext false
         if (upgrades[videoId]?.let { SystemClock.elapsedRealtime() - it.at < URL_TTL_MS } == true) return@withContext true
         val maxKbps = AppSettings.effectiveAudioQuality.maxKbps
+        val ask = UpgradeAsk(Innertube.cookie.hashCode(), maxKbps, current.score())
+        if (!force && noUpgrade[videoId] == ask) return@withContext false
+        var answered = false
         val candidates = buildList {
-            runCatching { authenticatedWebRemixStream(videoId, ::rankForPlayback) }.getOrNull()?.let { add(it to "YouTube Music · your account") }
+            runCatching { authenticatedWebRemixStream(videoId, ::rankForPlayback) }.getOrNull()?.let { answered = true; add(it to "YouTube Music · your account") }
             if ("opus" !in current.mimeType.lowercase(Locale.ROOT)) innerTubeXStream(videoId, maxKbps)?.let { add(it to "YouTube Music") }
         }.filter { it.first.kbps <= maxKbps && it.first.url != current.url }
-        val selected = candidates.maxByOrNull { it.first.score() } ?: return@withContext false
+        val selected = candidates.maxByOrNull { it.first.score() }
+        val gain = if (selected == null) 0.0 else selected.first.score() - current.score()
+        if (selected == null || !force && gain < UPGRADE_MIN_GAIN || gain <= 0) {
+            // Only what the account answered: a request that failed is asked again next time.
+            if (answered) noUpgrade[videoId] = ask
+            return@withContext false
+        }
         val best = selected.first
-        val gain = best.score() - current.score()
-        if (!force && gain < UPGRADE_MIN_GAIN || gain <= 0) return@withContext false
         TrackLog.d(TAG, "upgrade for $videoId: ${current.kbps} kbps ${current.mimeType} -> ${best.kbps} kbps ${best.mimeType}")
         upgrades[videoId] = Resolved(best.url, SystemClock.elapsedRealtime())
         upgradeInfo[videoId] = selected
@@ -477,6 +784,7 @@ object StreamResolver {
         refusalsByClient.clear()
         preferred = null
         upgrades.clear()
+        late.newSession()
         InnerTubeXResolver.onSessionChanged()
     }
 
@@ -558,12 +866,25 @@ object StreamResolver {
 
     private var switchedAt = 0L
 
+    /** InnerTubeX still at work on a song the other engine has served by now. */
+    private val late = LateAttempt { lead(Engine.OWN) }
+
     private fun onEngineWorked(e: Engine, videoId: String) {
+        if (e == Engine.INNERTUBEX) late.inTime() else late.gaveUp()
+        lead(e)
+        served(e, videoId)
+    }
+
+    /** The next track starts on [e]. */
+    private fun lead(e: Engine) {
         if (engine != e) {
             TrackLog.d(TAG, "switching to ${e.label}")
             switchedAt = SystemClock.elapsedRealtime()
         }
         engine = e
+    }
+
+    private fun served(e: Engine, videoId: String) {
         sourceEngines[videoId] = e.label
         NerdStats.onEngine(e.label)
     }
@@ -617,10 +938,27 @@ object StreamResolver {
             }
             // Auto switch: whichever engine served the last track goes first,
             // the other is the fallback, and NewPipe's extraction is the last resort.
-            val first = if (engine == Engine.INNERTUBEX) itx else own
-            val second = if (engine == Engine.INNERTUBEX) own else itx
-            first()?.also { onEngineWorked(if (first === itx) Engine.INNERTUBEX else Engine.OWN, videoId) }
-                ?: second()?.also { onEngineWorked(if (second === itx) Engine.INNERTUBEX else Engine.OWN, videoId) }
+            // A first engine with no stream after [ENGINE_HEDGE_MS] gets the other asked
+            // beside it, rather than only once it has given up. Whichever serves the track
+            // leads the next ones, but InnerTubeX that was only slow keeps its lead.
+            val firstEngine = engine
+            val secondEngine = if (firstEngine == Engine.INNERTUBEX) Engine.OWN else Engine.INNERTUBEX
+            fun ask(e: Engine) = if (e == Engine.INNERTUBEX) itx else own
+            val session = late.session
+            EngineRace.run(
+                resolverScope, TrackLog.about(videoId), ENGINE_HEDGE_MS, ask(firstEngine), ask(secondEngine),
+                started = { TrackLog.d(TAG, "${firstEngine.label} has no stream for $videoId after ${ENGINE_HEDGE_MS}ms; asking ${secondEngine.label} beside it") },
+            )?.let { won ->
+                val slow = won.late
+                if (slow != null && firstEngine == Engine.INNERTUBEX) {
+                    served(secondEngine, videoId)
+                    late.letFinish(slow, session)
+                } else {
+                    slow?.cancel()
+                    onEngineWorked(if (won.first) firstEngine else secondEngine, videoId)
+                }
+                won.value
+            }
                 ?: run {
                     TrackLog.w(TAG, "every player client and InnerTubeX failed for $videoId; falling back to extraction")
                     timed("$videoId newPipeStream") { newPipeStream(videoId, ::pickForQuality) }
@@ -641,7 +979,7 @@ object StreamResolver {
             TrackLog.w(
                 TAG,
                 "resolve hit a linkage failure for $videoId after " +
-                    "${SystemClock.elapsedRealtime() - resolveStart}ms: ${e.javaClass.name}: ${e.message}",
+                        "${SystemClock.elapsedRealtime() - resolveStart}ms: ${e.javaClass.name}: ${e.message}",
                 e,
             )
             throw IOException("Stream resolution cannot run on this device: $e", e)
@@ -657,7 +995,7 @@ object StreamResolver {
             TrackLog.w(
                 TAG,
                 "resolve failed for $videoId after ${SystemClock.elapsedRealtime() - resolveStart}ms: " +
-                    "${e.javaClass.name}: ${e.message}",
+                        "${e.javaClass.name}: ${e.message}",
                 e,
             )
             // Recorded before it is rethrown, so the retries stacked above this
@@ -669,8 +1007,10 @@ object StreamResolver {
                 TrackLog.w(TAG, "$videoId is not playable: $reason; not asking again for 10 minutes")
                 throw PermanentlyUnplayableException(reason)
             }
+            later.failed(videoId)
             throw e
         }
+        later.worked(videoId)
         TrackLog.d(TAG, "TIMING $videoId total resolve: ${SystemClock.elapsedRealtime() - resolveStart}ms")
         return stream
     }
@@ -710,7 +1050,7 @@ object StreamResolver {
      */
     private suspend fun authenticatedWebRemixStream(
         videoId: String,
-        select: (JsonObject) -> List<Audio>,
+        select: (JsonObject) -> List<Format>,
     ): Stream? {
         if (Innertube.cookie == null) return null
         // Every format this client returns is ciphered, so with the solver
@@ -727,7 +1067,7 @@ object StreamResolver {
             }
             val candidates = select(response)
             if (candidates.isEmpty()) return null
-            var format: Audio? = null
+            var format: Format? = null
             var url: String? = null
             timed("$videoId WEB_REMIX streamUrl") {
                 for (candidate in candidates) {
@@ -873,6 +1213,7 @@ object StreamResolver {
 
             repeat(DOWNLOAD_ATTEMPTS) { attempt ->
                 if (attempt > 0) delay(DOWNLOAD_RETRY_MS)
+                com.opentune.playback.SongFirst.await()
                 // Fresh each time. Responses are only cached once a client has
                 // answered, and re-deriving a URL from a cached response produces
                 // the same URL that just failed to probe — so carrying the map
@@ -903,6 +1244,8 @@ object StreamResolver {
 
             val format = if (requireM4a) "MP4" else "Opus"
             TrackLog.w(TAG, "no client or InnerTubeX minted a usable $format URL for $videoId; extracting")
+            // One extraction runs at a time: the song being waited for goes first.
+            com.opentune.playback.SongFirst.await()
             runCatching {
                 newPipeStream(videoId) { candidates ->
                     // Capped the same way as the player-response selection, off
@@ -937,7 +1280,7 @@ object StreamResolver {
      */
     private suspend fun playerStream(
         videoId: String,
-        select: (JsonObject) -> List<Audio>,
+        select: (JsonObject) -> List<Format>,
         responses: MutableMap<PlayerClient, JsonObject> = mutableMapOf(),
     ): Stream? {
         // Before anything asks. Without one, the good clients refuse outright
@@ -1033,7 +1376,7 @@ object StreamResolver {
                 // bitrate alone is blind to which is which — so a broken
                 // signature solver threw away whole clients that were offering a
                 // perfectly serviceable unciphered rung one step down.
-                var format: Audio? = null
+                var format: Format? = null
                 var url: String? = null
                 timed("$videoId ${client.clientName} streamUrl") {
                     for (candidate in candidates) {
@@ -1046,19 +1389,21 @@ object StreamResolver {
                         }
                     }
                 }
+                // Stopped because the other engine answered (see [EngineRace]), nothing unlocks: that's no refusal.
+                currentCoroutineContext().ensureActive()
                 val picked = format
                 val playable = url
                 if (picked == null || playable == null) {
                     TrackLog.d(
                         TAG,
                         "${client.clientName} offered ${candidates.size} format(s) for $videoId but none " +
-                            "could be unlocked (${candidates.joinToString { "${it.mimeType} @ ${it.kbps}kbps" }})",
+                                "could be unlocked (${candidates.joinToString { "${it.mimeType} @ ${it.kbps}kbps" }})",
                     )
                     refused(videoId, client)
                     continue
                 }
 
-                val verdict = timed("$videoId ${client.clientName} probe") { probe(playable) }
+                val verdict = timed("$videoId ${client.clientName} probe") { probe(playable, expectVideo = picked is Video) }
                 TrackLog.d(TAG, "TIMING $videoId ${client.clientName} total: ${SystemClock.elapsedRealtime() - clientStart}ms")
                 when (verdict) {
                     Probe.OK -> {
@@ -1085,7 +1430,7 @@ object StreamResolver {
                 TrackLog.w(
                     TAG,
                     "${client.clientName} minted an unusable URL for $videoId: " +
-                        "$verdict for ${picked.mimeType} @ ${picked.kbps}kbps",
+                            "$verdict for ${picked.mimeType} @ ${picked.kbps}kbps",
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -1143,13 +1488,21 @@ object StreamResolver {
 
     // ---- Format selection ---------------------------------------------------
 
+    /** What the client walk needs of a format, audio or video, to unlock it. */
+    private interface Format {
+        val url: String?
+        val signatureCipher: String?
+        val kbps: Int
+        val mimeType: String
+    }
+
     /** One audio entry of a player response, before its URL has been unlocked. */
     private class Audio(
-        val url: String?,
-        val signatureCipher: String?,
-        val kbps: Int,
-        val mimeType: String,
-    ) {
+        override val url: String?,
+        override val signatureCipher: String?,
+        override val kbps: Int,
+        override val mimeType: String,
+    ) : Format {
         /**
          * YouTube's Opus is always carried in WebM and its AAC always in MP4 —
          * there is no Opus-in-MP4 on this endpoint — so the container the mime
@@ -1163,6 +1516,21 @@ object StreamResolver {
         val qualityScore: Double get() = if (isOpus) kbps * OPUS_EFFICIENCY else kbps.toDouble()
     }
 
+    /**
+     * One video entry of a player response, before its URL has been unlocked.
+     * [muxed] entries (YouTube's progressive formats) carry their own audio;
+     * the rest are video-only and need an audio track merged in to play.
+     */
+    internal class Video(
+        override val url: String?,
+        override val signatureCipher: String?,
+        override val kbps: Int,
+        override val mimeType: String,
+        val width: Int,
+        val height: Int,
+        val muxed: Boolean,
+    ) : Format
+
     private const val OPUS_EFFICIENCY = 1.5
 
     /** An upgrade has to gain this much, in AAC-equivalent kbps, to be worth a swap. */
@@ -1170,6 +1538,9 @@ object StreamResolver {
 
     private fun audioFormats(response: JsonObject): List<Audio> {
         rememberLoudness(response)
+        rememberVideo(response)
+        // The description carries the song's credits; kept so View credits needs no request of its own.
+        com.opentune.data.metadata.SongCreditsRepository.remember(response)
         return audioFormatList(response)
     }
 
@@ -1186,6 +1557,289 @@ object StreamResolver {
     private fun keepLoudness(videoId: String, db: Double) {
         loudness[videoId] = db
         LoudnessStore.put(videoId, db)
+    }
+
+    /** The best video format seen for each track, kept for the process's lifetime. */
+    private val videos = ConcurrentHashMap<String, Video>()
+
+    /**
+     * Whether a probed video URL is already held for [videoId]. A parsed
+     * response offering a video format is not enough to light the switch:
+     * no URL was ever resolved for it, and resolving one at load time is
+     * exactly what failed under load. Only a URL in hand counts.
+     */
+    fun hasVideo(videoId: String): Boolean =
+        VideoAvailability.known(videoId) == true || links.containsKey(videoId) ||
+                (videoUrls.containsKey(videoId) && artTracks[videoId] == false)
+
+    /** Whether the video question has a settled answer for [videoId], either way. */
+    fun videoKnown(videoId: String): Boolean =
+        VideoAvailability.known(videoId) != null || VideoAvailability.knownNoLink(videoId) || videoId in noVideo || links.containsKey(videoId) ||
+                (videoUrls.containsKey(videoId) && artTracks[videoId] == false)
+
+    /** The music video linked to [videoId], an art track, when one was found (see [VideoLinks]). */
+    fun videoLinkOf(videoId: String): VideoLink? = links[videoId]
+
+    /** Art tracks' music videos, found this session; looked for again after a restart. */
+    private val links = ConcurrentHashMap<String, VideoLink>()
+
+    /** Each art track as its watch queue lists it, with its other version there (its music video) where it has one. */
+    private val artSongs = ConcurrentHashMap<String, Pair<com.opentune.data.model.Song, com.opentune.data.model.Song?>>()
+
+    /**
+     * Looks for the music video of [videoId], an art track: the other version its
+     * watch queue pairs it with, else the first few videos a search for it finds.
+     * One whose length without its stretches that aren't the song matches the
+     * song's, and whose picture resolves, is linked. Null when the search
+     * couldn't be made, so nothing is settled.
+     */
+    private suspend fun linkVideo(videoId: String): Boolean? {
+        val (song, paired) = artSongs[videoId] ?: return false
+        val songMs = VideoLinks.lengthOf(song).takeIf { it > 0 } ?: return false
+        val found = try {
+            withContext(Dispatchers.IO) {
+                InnertubeParser.parseSearchPage(
+                    Innertube.search("${song.title} ${song.artist}", com.opentune.data.model.SearchFilter.VIDEOS.params),
+                    includeVideos = true,
+                ).rows
+            }.mapNotNull { (it as? com.opentune.data.model.SearchResult.Track)?.song }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            TrackLog.w(TAG, "Couldn't search for ${song.title}'s music video: ${e.javaClass.simpleName}: ${e.message}")
+            if (paired == null) return null
+            emptyList()
+        }
+        val candidates = (listOfNotNull(paired) + found.filter { VideoLinks.sameSong(song, it) }.take(VideoLinks.CANDIDATES))
+            .distinctBy { it.videoId }
+        for (video in candidates) {
+            // The stretches that aren't the song are left out of the picture to keep it in step
+            // with the song's audio, whether or not the player skips them in music videos.
+            val segments = com.opentune.data.sponsorblock.SponsorBlock.segments(video.videoId, setOf(com.opentune.data.lyrics.LyricsGaps.CATEGORY))
+            val link = VideoLinks.check(songMs, video.videoId, VideoLinks.lengthOf(video), segments)
+            if (link == null) {
+                TrackLog.d(TAG, "${video.videoId} isn't ${song.title}'s music video at its length")
+                continue
+            }
+            if (!link.inOnePiece()) {
+                TrackLog.d(TAG, "${video.videoId} leaves out a stretch partway through, which the player can't play over ${song.title}")
+                continue
+            }
+            // Its own title says what it is: a lyric video, a fan edit, a subtitled copy
+            // aren't the song's music video. Watch queues pair a song with those too.
+            val (title, channel) = aboutVideo(video.videoId) ?: continue
+            if (VideoLinks.notTheVideo(song.title, title)) {
+                TrackLog.d(TAG, "${video.videoId} isn't ${song.title}'s music video: \"$title\"")
+                continue
+            }
+            // The official music video, or one on the artist's own channel (YouTube Music
+            // files an artist's own upload as anyone's): a fan's upload at the song's length
+            // is mostly its title over a still picture, and another art track no video at all.
+            if (isArtTrack(video.videoId) == null) continue
+            val type = videoTypes[video.videoId]
+            if (type == ART_TRACK || (type != OFFICIAL_VIDEO && !VideoLinks.byTheArtist(song, channel))) {
+                TrackLog.d(TAG, "${video.videoId} isn't ${song.title}'s music video: $type on $channel")
+                continue
+            }
+            if (!videoAvailable(video.videoId)) continue
+            // A still picture streams at a trickle: 80 kbps for a whole song's 1080p.
+            val kbps = videoKbps[video.videoId]
+            if (kbps != null && kbps < STILL_PICTURE_KBPS) {
+                TrackLog.d(TAG, "${video.videoId} is a still picture at $kbps kbps, not ${song.title}'s music video")
+                continue
+            }
+            TrackLog.d(TAG, "${song.title} ($videoId) plays over its music video ${video.videoId}, ${link.gaps.size} stretch(es) left out")
+            links[videoId] = link
+            return true
+        }
+        return false
+    }
+
+    /**
+     * Songs asked about as art tracks: true for one, false for anything else. An
+     * art track's "video" is the song over a still of its cover, so it has no
+     * music video to switch to, though its picture streams resolve like any other.
+     */
+    private val artTracks = ConcurrentHashMap<String, Boolean>()
+
+    /** YouTube Music's kind of video for each song asked about in [isArtTrack]; empty when it named none. */
+    private val videoTypes = ConcurrentHashMap<String, String>()
+
+    /** Whether [videoId] is an art track, asked of YouTube Music once; null when it couldn't be asked. */
+    private suspend fun isArtTrack(videoId: String): Boolean? {
+        artTracks[videoId]?.let { return it }
+        val queue = try {
+            withContext(Dispatchers.IO) { Innertube.next(videoId) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            TrackLog.w(TAG, "Couldn't tell whether $videoId is an art track: ${e.javaClass.simpleName}: ${e.message}")
+            return null
+        }
+        val type = InnertubeParser.musicVideoType(queue, videoId)
+        videoTypes[videoId] = type.orEmpty()
+        val art = type == ART_TRACK
+        if (art) {
+            val versions = InnertubeParser.parseWatchQueue(queue, allVersions = true)
+            versions.firstOrNull { it.videoId == videoId }?.let { song ->
+                val other = com.opentune.data.comments.SongComments.counterpart(queue, videoId)
+                artSongs[videoId] = song to other?.let { id -> versions.firstOrNull { it.videoId == id } }
+            }
+        }
+        return art.also { artTracks[videoId] = it }
+    }
+
+    private const val ART_TRACK = "MUSIC_VIDEO_TYPE_ATV"
+    private const val OFFICIAL_VIDEO = "MUSIC_VIDEO_TYPE_OMV"
+
+    /** Under this, a picture is a still: a moving one, even at 480p, takes several times more. */
+    private const val STILL_PICTURE_KBPS = 200
+
+    /**
+     * [videoId]'s own title and the channel it's on, as YouTube gives them to anyone who
+     * embeds it. YouTube Music's rows tidy the title ("hideaway" for "hideaway (Official
+     * Lyric Video)") and credit the artist whoever uploaded it. Null when it couldn't be asked.
+     */
+    private suspend fun aboutVideo(videoId: String): Pair<String, String>? = try {
+        withContext(Dispatchers.IO) {
+            val url = "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=$videoId"
+            com.opentune.data.Http.client.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val o = kotlinx.serialization.json.Json.parseToJsonElement(response.body?.string().orEmpty()) as? kotlinx.serialization.json.JsonObject
+                    ?: return@use null
+                fun text(key: String) = (o[key] as? kotlinx.serialization.json.JsonPrimitive)?.content
+                (text("title") ?: return@use null) to text("author_name").orEmpty()
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        TrackLog.w(TAG, "Couldn't look up video $videoId: ${e.javaClass.simpleName}: ${e.message}")
+        null
+    }
+
+    /** Tracks a client walk answered for, none of which offered a playable video. */
+    private val noVideo = ConcurrentHashMap.newKeySet<String>()
+
+    /** Video resolves in flight, by video and size, shared by warm-up and prefetch. */
+    private val videoFlights = ConcurrentHashMap<String, Deferred<String?>>()
+
+    /**
+     * Video stream URLs already resolved, by song. A load opens its stream
+     * several times over, and re-walking for every open can fail where the
+     * walk that lit the toggle succeeded moments earlier — the player then
+     * has no video at all and skips the song. Dropped when googlevideo
+     * refuses one (see [onPlaybackRefused]).
+     */
+    private val videoUrls = ConcurrentHashMap<String, String>()
+
+    /** The bitrate of each held video URL, so [resolveVideo] can tell a held picture is too heavy for the connection now asking and resolve it again under that connection's ceiling. */
+    private val videoKbps = ConcurrentHashMap<String, Int>()
+
+    /** Per-song picture ceilings set by a stall step-down (see [stepDownVideo]): a song that kept stopping keeps its lighter picture for the session, whatever the connection's own ceiling says. */
+    private val videoStepCaps = ConcurrentHashMap<String, Int>()
+
+    /** The size each held video URL was resolved for ([VideoQuality.AUTO] when absent), so a newly chosen size resolves again. */
+    private val videoCaps = ConcurrentHashMap<String, Int>()
+
+    /** The video-only formats each song's picture is offered in, for the quality list. */
+    private val videoOffers = ConcurrentHashMap<String, List<VideoOffer>>()
+
+    /**
+     * Playback refusals seen for each video and picture size since it was last
+     * cleared. The first refusal allows one fresh resolve with the refused
+     * client stood down; the second makes the player's own retries fail fast.
+     */
+    private val videoRefusals = ConcurrentHashMap<String, ConcurrentHashMap<Int, Int>>()
+
+    /** Refusals at the same size before a video waits for an explicit fresh try. */
+    private const val VIDEO_REFUSALS_BEFORE_FAIL_FAST = 2
+
+    private fun markVideoRefused(videoId: String, cap: Int) {
+        videoRefusals.computeIfAbsent(videoId) { ConcurrentHashMap() }
+            .merge(cap, 1) { old, _ -> old + 1 }
+    }
+
+    /** The picture heights asked of InnerTubeX in turn when its best is over the connection's ceiling. */
+    private val VIDEO_HEIGHTS = listOf(1080, 720, 480)
+
+
+    /** The lightest picture rung worth showing, in kbps: at or under it a stall step-down has nowhere left to go. */
+    private const val VIDEO_STEP_FLOOR_KBPS = 450
+
+    /**
+     * Whether [videoId] has a music video worth switching to — meaning a
+     * probed URL for it is held, not merely a format offered by some parsed
+     * response. When none is held, [checkVideo] resolves one (the PoToken
+     * engine first, then the walk). The answer is kept either way, so a
+     * song is only ever asked about once.
+     */
+    suspend fun videoAvailable(videoId: String): Boolean {
+        if (videoId in noVideo) return false
+        // Settled once, settled for good: the kept answer needs no network.
+        VideoAvailability.known(videoId)?.let { return it }
+        if (VideoAvailability.knownNoLink(videoId)) return false
+        if (!com.opentune.data.isYouTubeId(videoId)) return false
+        // An art track's picture is a still of the cover: switching to it showed the
+        // cover again, as if the video never loaded. Unasked (offline), nothing is settled.
+        when (isArtTrack(videoId)) {
+            // Its music video, where one is found, plays over it instead.
+            true -> when (linkVideo(videoId)) {
+                true -> return true
+                false -> {
+                    noVideo += videoId
+                    VideoAvailability.rememberNoLink(videoId)
+                    return false
+                }
+                null -> return false
+            }
+            null -> return false
+            false -> Unit
+        }
+        if (videoUrls.containsKey(videoId)) {
+            VideoAvailability.remember(videoId, true)
+            return true
+        }
+        // The walk is network work; a caller on the main thread (the player
+        // connection is one) would have its probes killed by the platform's
+        // main-thread network ban and conclude every video is unusable.
+        val found = withContext(Dispatchers.IO) { checkVideo(videoId) }
+        // Only a settled answer is kept: a walk that never answered (asked
+        // too early, say) leaves nothing behind, here or on disk.
+        if (found || videoId in noVideo) VideoAvailability.remember(videoId, found)
+        return found
+    }
+
+    private suspend fun checkVideo(videoId: String): Boolean {
+        // Resolve at the light start size the Video tap asks for, so the held
+        // URL is reused by that tap instead of resolving a second time.
+        return resolveVideo(videoId, cap = VideoQuality.START) != null
+    }
+
+    /** The best video format seen for [videoId], or null when its response offered none. */
+    internal fun videoFor(videoId: String): Video? = videos[videoId]
+
+    private fun rememberVideo(response: JsonObject) {
+        val id = response["videoDetails"]?.jsonObject?.str("videoId") ?: return
+        val pictures = videoFormatList(response).filter { !it.muxed }
+        if (pictures.isNotEmpty()) videoOffers[id] = pictures.map { VideoOffer(it.mimeType, it.width, it.height, it.kbps) }
+        val best = rankVideoFormats(response).firstOrNull { !it.muxed } ?: return
+        videos[id] = best
+    }
+
+    /**
+     * The sizes an InnerTubeX extraction says [videoId] is offered at, kept
+     * for the quality list when no client response has listed its formats.
+     * Only heights come back, so each is taken to share the served picture's
+     * codec and shape.
+     */
+    private fun rememberOffers(videoId: String, found: InnerTubeXResolver.Extracted) {
+        if (videoOffers[videoId].orEmpty().isNotEmpty()) return
+        val heights = (found.availableHeights + found.height).filter { it > 0 }.distinct()
+        if (heights.isEmpty()) return
+        videoOffers[videoId] = heights.map { h ->
+            VideoOffer(found.mimeType, if (found.height > 0) found.width * h / found.height else 0, h)
+        }
     }
 
     private fun rememberLoudness(response: JsonObject) {
@@ -1219,6 +1873,72 @@ object StreamResolver {
             .orEmpty()
 
     /**
+     * Every video entry of [response]: the progressive (muxed) formats from
+     * `formats` and the video-only ones from `adaptiveFormats`, in one list.
+     * Entries with neither a URL nor a cipher are useless and dropped, the
+     * same rule [audioFormatList] applies to audio.
+     */
+    internal fun videoFormatList(response: JsonObject): List<Video> {
+        val data = response["streamingData"]?.jsonObject ?: return emptyList()
+        fun entry(it: JsonObject, muxed: Boolean) = Video(
+            url = it.str("url"),
+            signatureCipher = it.str("signatureCipher") ?: it.str("cipher"),
+            kbps = ((it.str("bitrate")?.toLongOrNull() ?: 0L) / 1000).toInt(),
+            mimeType = it.str("mimeType").orEmpty(),
+            width = it.str("width")?.toIntOrNull() ?: 0,
+            height = it.str("height")?.toIntOrNull() ?: 0,
+            muxed = muxed,
+        )
+        val muxed = data["formats"]?.jsonArray?.map { it.jsonObject }
+            ?.filter { it.str("mimeType")?.startsWith("video/") == true }
+            ?.map { entry(it, muxed = true) }
+            .orEmpty()
+        val adaptive = data["adaptiveFormats"]?.jsonArray?.map { it.jsonObject }
+            ?.filter { it.str("mimeType")?.startsWith("video/") == true }
+            ?.map { entry(it, muxed = false) }
+            .orEmpty()
+        return (muxed + adaptive).filter { it.url != null || it.signatureCipher != null }
+    }
+
+    /**
+     * [response]'s video formats in the order they are worth attempting:
+     * muxed first (they play through the existing single-stream pipeline),
+     * tallest first within each kind, unciphered ahead of ciphered on a tie —
+     * the same preference [rankByQuality] gives audio.
+     */
+    internal fun rankVideoFormats(response: JsonObject): List<Video> =
+        videoFormatList(response).sortedWith(
+            compareByDescending<Video> { it.muxed }
+                .thenByDescending { it.height }
+                .thenByDescending { it.url != null },
+        )
+
+    /**
+     * [response]'s video-only formats in the order they are worth attempting
+     * on a connection that sustains at most [maxKbps]: the heaviest it allows
+     * first, the rest under it descending, then anything over it cheapest
+     * first — a rung over budget still beats no picture, and the cheapest
+     * such rung is the least wrong. [rankByQuality]'s ladder, for pictures.
+     */
+    private fun rankVideoForPlayback(response: JsonObject, maxKbps: Int, cap: Int = VideoQuality.AUTO): List<Video> {
+        val pictures = videoFormatList(response).filter { !it.muxed }
+        // Only formats this phone can decode at their size; all of them if it seems to decode none,
+        // since then the codec list is what's wrong.
+        val playable = pictures.filter { VideoDecoders.canPlay(it.mimeType, it.width, it.height) }.ifEmpty { pictures }
+        val order = compareByDescending<Video> { it.url != null }
+        // A size the listener chose: by size, not bitrate. Sorted unciphered-first beforehand,
+        // so a tie keeps that order.
+        if (cap > VideoQuality.AUTO) {
+            return VideoQuality.rankForCap(playable.sortedWith(order), cap, { VideoQuality.rungOf(it.width, it.height) }, { it.kbps })
+        }
+        // Auto: no taller than 1080p, as InnerTubeX is asked.
+        val auto = playable.filter { VideoQuality.rungOf(it.width, it.height) <= VIDEO_HEIGHTS.first() }.ifEmpty { playable }
+        val (within, over) = auto.partition { it.kbps <= maxKbps }
+        return within.sortedWith(compareByDescending<Video> { it.kbps }.then(order)) +
+                over.sortedWith(compareBy<Video> { it.kbps }.then(order))
+    }
+
+    /**
      * What playback wants, best first: the formats the connection's ceiling
      * allows, in the order they are worth trying.
      *
@@ -1248,7 +1968,7 @@ object StreamResolver {
         // often reads a little under AAC 140's while sounding clearly better.
         // AAC 256 (Premium's 141) still outranks Opus 160.
         val ranked = withinBudget.sortedWith(compareByDescending<Audio> { it.qualityScore }.then(order)) +
-            overBudget.sortedWith(compareBy<Audio> { it.kbps }.then(order))
+                overBudget.sortedWith(compareBy<Audio> { it.kbps }.then(order))
         return if (signatureSolverBroken) ranked.sortedWith(order) else ranked
     }
 
@@ -1297,7 +2017,7 @@ object StreamResolver {
     // ---- Unlocking ----------------------------------------------------------
 
     /** The playable URL behind a format, or null if it can't be unlocked. */
-    private suspend fun streamUrl(videoId: String, format: Audio): String? {
+    private suspend fun streamUrl(videoId: String, format: Format): String? {
         val direct = format.url
         if (direct != null) return deobfuscate(videoId, direct)
 
@@ -1310,7 +2030,7 @@ object StreamResolver {
             .mapNotNull { part ->
                 val i = part.indexOf('=').takeIf { it > 0 } ?: return@mapNotNull null
                 URLDecoder.decode(part.substring(0, i), "UTF-8") to
-                    URLDecoder.decode(part.substring(i + 1), "UTF-8")
+                        URLDecoder.decode(part.substring(i + 1), "UTF-8")
             }
             .toMap()
 
@@ -1352,9 +2072,9 @@ object StreamResolver {
             .joinToString(" ")
             .lowercase(Locale.ROOT)
         return "deobfuscation function" in text ||
-            "player js" in text ||
-            "player javascript" in text ||
-            "javascript base url" in text
+                "player js" in text ||
+                "player javascript" in text ||
+                "javascript base url" in text
     }
 
     /**
@@ -1388,8 +2108,8 @@ object StreamResolver {
         TrackLog.w(
             TAG,
             "this NewPipe release cannot read YouTube's current player JavaScript " +
-                "(${cause.message}); ciphered formats are unavailable for the rest of this session — " +
-                "signed-in device clients are the only route to an age-restricted track",
+                    "(${cause.message}); ciphered formats are unavailable for the rest of this session — " +
+                    "signed-in device clients are the only route to an age-restricted track",
         )
     }
 
@@ -1527,7 +2247,7 @@ object StreamResolver {
      * [PlayerClient.forStreamUrl] — so this tests the request that matters
      * rather than a more favourable version of it.
      */
-    private fun probe(url: String): Probe {
+    private fun probe(url: String, expectVideo: Boolean = false): Probe {
         val builder = okhttp3.Request.Builder().url(url)
             .header("Range", "bytes=0-${PROBE_RANGE_BYTES - 1}")
         mediaHeadersFor(url).forEach { (name, value) ->
@@ -1540,7 +2260,7 @@ object StreamResolver {
                     response.code !in 200..299 && response.code != 416 -> Probe.UNREACHABLE
                     // A refusal dressed as a success: an error page, or the
                     // consent/captcha interstitial, rather than audio.
-                    response.header("Content-Type")?.startsWith("audio/") != true -> Probe.REFUSED
+                    response.header("Content-Type")?.let { it.startsWith("audio/") || (expectVideo && it.startsWith("video/")) } != true -> Probe.REFUSED
                     // Headers can arrive long before a body that never does —
                     // exactly the shaping this whole path exists to sidestep.
                     // Insisting on the bytes is the point: a trickle that
@@ -1715,6 +2435,12 @@ object StreamResolver {
         // answering 404 stands down the client that mints most of YouTube's,
         // and the next YouTube track pays for a failure on a different server.
         if (url.toHttpUrlOrNull()?.host?.endsWith("googlevideo.com") != true) return
+        // A refused video URL is dropped too, so the next play re-resolves it
+        // instead of failing on the same dead address.
+        val refusedVideos = videoUrls.filterValues { it == url }.keys.map { videoId ->
+            videoId to (videoCaps[videoId] ?: VideoQuality.AUTO)
+        }
+        refusedVideos.forEach { (videoId, _) -> forgetVideo(videoId) }
         // A URL InnerTubeX minted is its refusal, not one of [CLIENTS]': it
         // excludes that client variant, and the next track starts on our walk.
         InnerTubeXResolver.onRefused(url)?.let { videoId ->
@@ -1722,6 +2448,10 @@ object StreamResolver {
             if (engine == Engine.INNERTUBEX) {
                 engine = Engine.OWN
                 switchedAt = SystemClock.elapsedRealtime()
+            }
+            if (refusedVideos.isNotEmpty()) {
+                refusedVideos.forEach { (id, cap) -> markVideoRefused(id, cap) }
+                TrackLog.w(TAG, "Video $videoId refused in playback; will retry once without the refused client")
             }
             return
         }
@@ -1732,6 +2462,16 @@ object StreamResolver {
         recent.entries.firstOrNull { it.value.url == url }?.key?.let { videoId ->
             recent.remove(videoId)
             standDown(videoId, client)
+        }
+        if (refusedVideos.isNotEmpty()) {
+            // A walk-minted video URL can pass its probe and still be refused when
+            // the player opens it. Stand that client down for this video and allow
+            // one fresh resolve before the player's retries fail fast.
+            refusedVideos.forEach { (videoId, cap) ->
+                standDown(videoId, client)
+                markVideoRefused(videoId, cap)
+            }
+            TrackLog.w(TAG, "${client.clientName} video URL refused in playback; standing it down for ${refusedVideos.joinToString { it.first }}")
         }
         // Independent of that lookup on purpose: standing down the preference
         // is what breaks the loop, and it must still happen if the URL has
@@ -1918,14 +2658,14 @@ object StreamResolver {
                 // Progressive only — DASH/HLS entries carry a manifest, not a URL.
                 .filter {
                     !it.content.isNullOrBlank() &&
-                        it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
+                            it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
                 }
             val stream = select(candidates.map { it.averageBitrate to it })
                 ?: error("Track unavailable: no audio streams")
             TrackLog.d(
                 TAG,
                 "NewPipe picked ${stream.format?.name} @ ${stream.averageBitrate}kbps " +
-                    "(extraction held the gate ${SystemClock.elapsedRealtime() - waited}ms)",
+                        "(extraction held the gate ${SystemClock.elapsedRealtime() - waited}ms)",
             )
             // stream.content is already playable, not raw: YoutubeStreamExtractor
             // resolves the signature cipher and the `n` parameter itself while
@@ -1999,6 +2739,10 @@ object StreamResolver {
      */
     private val recent = ConcurrentHashMap<String, Resolved>()
 
+    /** Whether [videoId]'s address is at hand, so starting it needn't wait for one. */
+    fun isFresh(videoId: String): Boolean =
+        recent[videoId]?.let { SystemClock.elapsedRealtime() - it.at < URL_TTL_MS } == true
+
     private const val URL_TTL_MS = 20 * 60 * 1000L
 
     /** Enough for the queue in hand; this is a latency cache, not a store. */
@@ -2014,6 +2758,14 @@ object StreamResolver {
 
     /** A cold InnerTubeX start (player solve plus BotGuard) runs to several seconds. */
     private const val INNERTUBEX_TIMEOUT_MS = 15_000L
+
+    /**
+     * How long the first engine is asked alone before the other is asked beside it. A warm start
+     * answers well within it, so asks one engine; a cold one past it has both asked, and plays
+     * whichever answers first. A hung first engine used to be waited out in full (InnerTubeX's
+     * [INNERTUBEX_TIMEOUT_MS] for an attempt) before the other was asked at all.
+     */
+    private const val ENGINE_HEDGE_MS = 6_000L
 
     /** Long enough for a freshly minted visitor id to be worth anything, short enough not to be felt. */
     private const val DOWNLOAD_RETRY_MS = 500L

@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
+import { isDesktop } from '@/desktop/desktop';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getBridge } from '@/extension/bridge';
@@ -42,7 +43,8 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
     };
   }, [onClose]);
 
-  const missing = granted ? EXTENSION_ORIGINS.filter((o) => !granted.includes(o)) : [];
+  // The desktop app reaches every provider it offers without asking.
+  const missing = granted && !isDesktop ? EXTENSION_ORIGINS.filter((o) => !granted.includes(o)) : [];
 
   return createPortal(
     // A modal (report §8): scrim, 14px card radius, fade with a slight zoom, 30px close circle.
@@ -99,7 +101,7 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
 
           <h3 className={section}>Extension access</h3>
           {granted === null ? (
-            <p className={note}>KuGou, Musixmatch, Genius and PaxSenix need the OpenTune extension.</p>
+            <p className={note}>KuGou, Musixmatch, Genius and PaxSenix need the NepTune extension.</p>
           ) : missing.length ? (
             <div className="flex items-center gap-3">
               <p className={note}>

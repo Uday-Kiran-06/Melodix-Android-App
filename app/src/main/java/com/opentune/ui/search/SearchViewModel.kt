@@ -18,7 +18,15 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.opentune.data.library.AiShield
+import com.opentune.data.library.AiShieldStore
 import kotlinx.coroutines.async
 import com.opentune.data.innertube.StreamResolver
 import kotlinx.coroutines.Dispatchers
@@ -130,10 +138,27 @@ class SearchViewModel(application: android.app.Application) : androidx.lifecycle
     private val _live = MutableStateFlow<List<SearchResult>>(emptyList())
     val live = _live.asStateFlow()
 
-    private val _results = MutableStateFlow<UiState<List<SearchResult>>>(UiState.Loading)
-    val results = _results.asStateFlow()
+    private val _page = MutableStateFlow(FoundPage("", SearchFilter.ALL, UiState.Loading))
+    private val _mine = MutableStateFlow(LibraryFound(""))
+
+    /** The results in their sections, put together off the main thread. */
+    internal val shown: StateFlow<ShownPage?> = combine(
+        _page, _mine, AppSettings.playback.map { it.aiShield }.distinctUntilChanged(),
+        combine(AiShieldStore.marked, AiShieldStore.hidden, AiShieldStore.allowed, ::Triple),
+    ) { page, mine, mode, (marked, hidden, allowed) ->
+        shownPage(page, mine) { song ->
+            AiShield.shows(AiShield.judge(song.title, song.artist, markedByYouTube = song.videoId in marked, hiddenChannels = hidden, allowed = allowed, videoId = song.videoId), mode)
+        }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private var searchJob: Job? = null
+    private var mineJob: Job? = null
+
+    /** Whether a filtered search's results go on past what's shown; see [loadMore]. */
+    private val _more = MutableStateFlow(MoreResults.NONE)
+    val more = _more.asStateFlow()
+    private var nextPage: String? = null
+    private var moreJob: Job? = null
 
     init {
         viewModelScope.launch { watchSuggestions() }
@@ -169,9 +194,9 @@ class SearchViewModel(application: android.app.Application) : androidx.lifecycle
      * playlists saved with their heart, every word of [q] in the name; names
      * that start with it first.
      */
-    private fun searchLists(q: String): List<LibraryList> {
-        val words = q.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
-        fun matches(name: String) = name.lowercase().let { n -> words.all { it in n } }
+    private suspend fun searchLists(q: String): List<LibraryList> = withContext(Dispatchers.Default) {
+        val words = folded(q).split(Regex("\\s+")).filter { it.isNotEmpty() }
+        fun matches(name: String) = folded(name).let { n -> words.all { it in n } }
         val store = com.opentune.data.library.LibraryStore
         val own = store.playlists.value.filter { matches(it.name) }.map { p ->
             LibraryList(
@@ -183,25 +208,27 @@ class SearchViewModel(application: android.app.Application) : androidx.lifecycle
         val saved = store.savedLists.value.filter { matches(it.title) }.map { l ->
             LibraryList("saved:${l.browseId}", l.title, l.subtitle.ifBlank { "Saved" }, l.thumbnailUrl, emptyList(), browseId = l.browseId)
         }
-        val start = q.lowercase().trim()
-        return (own + saved).sortedBy { if (it.title.lowercase().startsWith(start)) 0 else 1 }.take(MAX_LIBRARY_LISTS)
+        val start = folded(q).trim()
+        (own + saved).sortedBy { if (folded(it.title).startsWith(start)) 0 else 1 }.take(MAX_LIBRARY_LISTS)
     }
 
     /** Liked songs, your playlists, downloads and the Local Music folder, every word of [q] in the title, artist or album. */
     private suspend fun searchLibrary(q: String): List<com.opentune.data.model.Song> = kotlinx.coroutines.withContext(Dispatchers.Default) {
-        val local = localSongs ?: runCatching {
+        // Kept only once read: a read cut short by the next letter typed, or one that failed, isn't
+        // kept as "no local songs", which hid the phone's own files from every later search.
+        val local = localSongs ?: readOrNull {
             com.opentune.data.local.LocalMusic.tracks(getApplication(), AppSettings.library.value)
-        }.getOrDefault(emptyList()).also { localSongs = it }
+        }?.also { localSongs = it }.orEmpty()
         val store = com.opentune.data.library.LibraryStore
         val all = store.liked.value.map { it.toSong() } +
             store.playlists.value.flatMap { p -> p.songs.map { it.toSong() } } +
             com.opentune.data.download.Downloads.doneNow().map { it.song.toSong() } + local
-        val words = q.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
-        val title = q.lowercase()
-        all.distinctBy { it.videoId }
-            .filter { s -> "${s.title} ${s.artist} ${s.albumName.orEmpty()}".lowercase().let { text -> words.all { it in text } } }
+        val words = folded(q).split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val title = folded(q).trim()
+        com.opentune.data.ContentFilter.allowed(all).distinctBy { it.videoId }
+            .filter { s -> folded("${s.title} ${s.artist} ${s.albumName.orEmpty()}").let { text -> words.all { it in text } } }
             .sortedBy { s ->
-                val t = s.title.lowercase()
+                val t = folded(s.title)
                 when {
                     t == title -> 0
                     t.startsWith(title) -> 1
@@ -360,22 +387,71 @@ class SearchViewModel(application: android.app.Application) : androidx.lifecycle
         val q = _submitted.value ?: return
         val f = _filter.value
         searchJob?.cancel()
+        moreJob?.cancel()
+        nextPage = null
+        _more.value = MoreResults.NONE
         val key = "$f:${q.trim().lowercase()}"
+        fun show(state: UiState<List<SearchResult>>) { _page.value = FoundPage(q, f, state) }
         // A search made a minute ago comes back at once; it's refreshed anyway.
-        _results.value = recentSearches[key]?.let { UiState.Success(it) } ?: UiState.Loading
+        val kept = recentSearches[key]
+        show(kept?.let { UiState.Success(it) } ?: UiState.Loading)
+        if (f == SearchFilter.ALL && _mine.value.query != q) {
+            mineJob?.cancel()
+            mineJob = viewModelScope.launch { _mine.value = LibraryFound(q, searchLibrary(q), searchLists(q)) }
+        }
         searchJob = viewModelScope.launch {
             val fresh = try {
-                UiState.Success(MusicRepository.search(q, f))
+                MusicRepository.searchPage(q, f).let { (rows, token) -> withVideos(q, f, rows) to token }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (_results.value is UiState.Success) null else UiState.Error(friendlyError(e))
+                if (kept == null) show(UiState.Error(friendlyError(e)))
+                null
+            } ?: return@launch
+            val (rows, token) = fresh
+            show(UiState.Success(rows))
+            nextPage = token
+            _more.value = if (token != null && rows.isNotEmpty()) MoreResults.MORE else MoreResults.NONE
+            recentSearches[key] = rows
+            warmTopResult(rows)
+        }
+    }
+
+    /**
+     * The mixed page leaves videos out, so a song that is only there as one came back as no song
+     * at all. With no songs in [rows], the first few videos are added.
+     */
+    private suspend fun withVideos(q: String, f: SearchFilter, rows: List<SearchResult>): List<SearchResult> {
+        if (f != SearchFilter.ALL || rows.any { it.song() != null }) return rows
+        val videos = readOrNull { MusicRepository.search(q, SearchFilter.VIDEOS) }.orEmpty()
+        return rows + withoutShown(rows, videos.filter { it.song() != null }.take(VIDEOS_FOR_SONGS))
+    }
+
+    /**
+     * The next page of a filtered search's results, added under the ones shown. Only the first
+     * page was ever read, so a search for Songs or Albums stopped after twenty or so.
+     */
+    fun loadMore() {
+        val token = nextPage ?: return
+        if (_more.value == MoreResults.LOADING || searchJob?.isActive == true) return
+        val f = _filter.value
+        _more.value = MoreResults.LOADING
+        moreJob = viewModelScope.launch {
+            val page = try {
+                MusicRepository.searchMore(token, f)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _more.value = MoreResults.FAILED
+                return@launch
             }
-            fresh?.let { _results.value = it }
-            (fresh as? UiState.Success)?.data?.let { rows ->
-                recentSearches[key] = rows
-                warmTopResult(rows)
-            }
+            val before = _page.value
+            val shown = (before.state as? UiState.Success)?.data.orEmpty()
+            val added = withoutShown(shown, page.first)
+            _page.value = before.copy(state = UiState.Success(shown + added))
+            nextPage = page.second
+            // A page that adds nothing new ends the list rather than asking again and again.
+            _more.value = if (page.second != null && added.isNotEmpty()) MoreResults.MORE else MoreResults.NONE
         }
     }
 
@@ -398,6 +474,7 @@ class SearchViewModel(application: android.app.Application) : androidx.lifecycle
     private companion object {
         const val LIVE_DEBOUNCE_MS = 380L
         const val LIVE_ROWS = 12
+        const val VIDEOS_FOR_SONGS = 5
         const val OTHER_DEBOUNCE_MS = 300L
         const val MAX_LIBRARY_ROWS = 100
         const val ADDON_SEARCH_MS = 10_000L
@@ -409,6 +486,33 @@ class SearchViewModel(application: android.app.Application) : androidx.lifecycle
     private val recentSearches = object : LinkedHashMap<String, List<SearchResult>>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<SearchResult>>?) = size > 60
     }
+}
+
+/** What [read] gives, or null when it fails. Being called off isn't a failure: that is passed on. */
+internal suspend fun <T> readOrNull(read: suspend () -> T): T? = try {
+    read()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    null
+}
+
+/** Whether there are more of a search's results to show: none, more, on their way, or a page that didn't load. */
+enum class MoreResults { NONE, MORE, LOADING, FAILED }
+
+/**
+ * The results of a later page that aren't shown already: the pages overlap now and then, and a
+ * row shown twice would also be two rows of the list with the same key, which it can't have.
+ */
+internal fun withoutShown(shown: List<SearchResult>, page: List<SearchResult>): List<SearchResult> {
+    fun key(r: SearchResult) = when (r) {
+        is SearchResult.TopTrack -> "v:${r.song.videoId}"
+        is SearchResult.Track -> "v:${r.song.videoId}"
+        is SearchResult.Browse -> "b:${r.item.browseId}"
+        is SearchResult.Episode -> "e:${r.song.videoId}"
+    }
+    val seen = shown.mapTo(HashSet(), ::key)
+    return page.filter { seen.add(key(it)) }
 }
 
 /** A playlist or saved album in the library that a search found: one of yours ([playlistId]) or one saved from YouTube Music ([browseId]). */

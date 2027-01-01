@@ -1,45 +1,51 @@
 package com.opentune.ui.settings
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.Animation
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.ui.graphics.vector.ImageVector
+import com.opentune.ui.theme.AppIcons
 
 /** A page of settings, reached from the list on the main Settings page. */
 internal class SettingsCategory(
     val key: String,
     val title: String,
     val summary: String,
-    val icon: ImageVector,
+    val iconRes: Int,
     /** Subsections, each a heading and the titles of the settings under it, in order. */
     val groups: List<Pair<String, List<String>>>,
+    /** Still being worked on: its row wears the general Beta tag. */
+    val beta: Boolean = false,
 )
 
 /**
  * Subsections that show only their first few settings until "See more" is
  * tapped, by heading. Search always shows every match.
  */
-internal val FOLDED_GROUPS = mapOf("Seek bar" to 2)
+internal val FOLDED_GROUPS = mapOf(
+    "Spotify & Discord" to 1,
+    "More services" to 1,
+    "Seek bar" to 2,
+    "Pages" to 3,
+    "Music videos" to 3,
+    "On the player" to 3,
+)
 
 /** Subsections drawn as a card with no heading over it: the page's title already says what it is. */
-internal val UNLABELLED_GROUPS = setOf("YouTube Music")
+/** Folded groups whose last rows stay visible under the fold: Discord under Spotify's settings. */
+internal val FOLDED_TAIL = mapOf(
+    "Spotify & Discord" to 3,
+)
+
+internal val UNLABELLED_GROUPS = setOf("YouTube Music", "Updates", "Discord card", "Equalizer", "Audio effects", "3D room", "Audio quality", "Transition", "Output")
+
+/** Subsections whose settings sit side by side in one row instead of stacked: the two developers. */
+internal val SIDE_BY_SIDE_GROUPS = setOf("Developers")
 
 /** Settings shown as a row on the main Settings page instead of on their category's page; search still finds them. */
-internal val MAIN_PAGE_ONLY = setOf("Audio sources")
+internal val MAIN_PAGE_ONLY = emptySet<String>()
 
 /** A short line under a subsection's card, saying what it's for. */
 internal val GROUP_NOTES = mapOf(
     "YouTube Music" to "A Google account can have Personal and Brand profiles. Each has its own library, likes and history.",
     "Connected services" to "Each one is optional. Spotify brings over your playlists; songs still play through Melodix's own sources.",
+    "Output" to "Bit-perfect sends the file to a USB DAC untouched, past Android's mixer. Everything else plays through Android's output as usual.",
 )
 
 /**
@@ -47,95 +53,188 @@ internal val GROUP_NOTES = mapOf(
  * and each setting is on the page they'd try first: everything about a service with that
  * service, every kind of quality with sound, everything about listening history together,
  * Home and Library's own options with Home and Library. A setting not named here lands under
- * "More" on its section's page, so a new one is never lost, but every setting today has its place.
+ * "More" on its section's page, so a new one is never lost, but every setting today has its place
+ * (SettingsLayoutTest checks it).
  */
 internal val SETTINGS_CATEGORIES = listOf(
+    // Reached from the Discord row, not from the main list.
     SettingsCategory(
-        "account", "Account & integrations", "YouTube Music, Spotify, scrobbling, Discord and your other devices", Icons.Rounded.Person,
+        "discordcard", "Discord card", "Design how your listening card reads", AppIcons.Animation,
+        listOf("Discord card" to listOf("Card preview", "Design your card")),
+    ),
+    // Reached from the Amazon Music import instructions, not from the main
+    // list. A page of its own rather than settings rows, so it claims none:
+    // the songs waiting to be matched are its content.
+    SettingsCategory(
+        "amazonmatches", "Songs not found", "Songs an Amazon Music import couldn't find, matched by hand", AppIcons.MusicOff,
+        emptyList(),
+    ),
+    SettingsCategory(
+        "account", "Account & integrations", "YouTube Music, Spotify, Telegram, scrobbling, Discord and your other devices", AppIcons.Person,
         listOf(
-            "YouTube Music" to listOf("YouTube Music account", "Listen as", "Other accounts", "Add another account", "Sign out"),
-            "Connected services" to listOf("Spotify account", "Show on Discord", "Last.fm scrobbling", "ListenBrainz", "Music server"),
-            "Spotify" to listOf("Spotify"),
-            "Other devices" to listOf("Link a device"),
+            "YouTube Music" to listOf("YouTube Music account", "Listen as", "Add another account", "Sign out"),
+            "Spotify & Discord" to listOf("Spotify account", "Spotify Canvas", "Behind the title and controls", "Canvas takes the screen", "Canvas lyrics line stays", "Save likes to Spotify", "Spotify mixes on Home", "Show on Discord", "Show listening card", "Discord card"),
+            "More services" to listOf("Last.fm scrobbling", "ListenBrainz", "Music server", "Music Assistant", "Telegram"),
+            "Import data" to listOf("Amazon Music"),
+            "Other devices" to listOf("Your devices", "Link a device"),
+            "Links" to listOf("Open YouTube Music links"),
+        ),
+    ),
+    // Audio Lab: the one home for everything that shapes the sound —
+    // equalizer, effects, quality, transitions and output. No audio
+    // setting lives anywhere else.
+    SettingsCategory(
+        "audio", "Audio Lab", "Equalizer, effects, quality, transitions and bit-perfect output", AppIcons.GraphicEq,
+        listOf(
+        ),
+    ),
+    // Audio Lab section page, opened from Audio Lab's Equalizer row.
+    SettingsCategory(
+        "audio-equalizer", "Equalizer", "Fifteen bands, tone and balance, and the phone’s own effects", AppIcons.Equalizer,
+        listOf(
+            "Equalizer" to listOf("Equalizer", "System audio effects"),
+        ),
+    ),
+    // Audio Lab section page, opened from Audio Lab's Audio effects row.
+    SettingsCategory(
+        "audio-effects", "Audio effects", "Remix, clarity and spatial sound", AppIcons.AutoAwesome,
+        listOf(
+            "Audio effects" to listOf(
+                "Remix", "Clarity", "Spatial audio", "System spatial audio",
+                "Loudness normalization", "Volume level", "Normalize on the phone speaker",
+                "Crossfeed", "Stem room", "Studio rack",
+                "Gate", "Compressor", "Transient", "Saturation", "Filter",
+                "Chorus", "Delay", "Stereo", "Mono",
+                "Mixer", "Mid/side lanes",
+                "ReplayGain & preamp", "Prevent clipping",
+                "Effects performance", "CPU watchdog",
+            ),
+        ),
+        beta = true,
+    ),
+    // The 3D room's own page, opened from its gallery card in Audio
+    // effects. Its one claimed row is the switch the page itself owns.
+    SettingsCategory(
+        "audio-room", "3D room", "The music stands in a room, placed by hand", AppIcons.SurroundSound,
+        listOf(
+            "3D room" to listOf("3D room"),
+        ),
+    ),
+    // Audio Lab section page, opened from Audio Lab's Audio quality row.
+    SettingsCategory(
+        "audio-quality", "Audio quality", "Streaming quality, lossless and sources", AppIcons.HighQuality,
+        listOf(
+            "Audio quality" to listOf(
+                "On Wi-Fi", "On mobile data", "Add-on quality", "Upgrade quality while playing",
+                "Lossless streaming", "Dolby Atmos", "Audio sources", "Unmetered networks only",
+                "Not on the phone's speaker",
+            ),
+        ),
+    ),
+    // Audio sources' own page, opened from the Audio sources row on the
+    // Audio quality page. A page of its own rather than settings rows, so
+    // it claims none: the sources in their order are its content, and the
+    // row that opens it stays claimed on Audio quality, where search
+    // finds it.
+    SettingsCategory(
+        "audio-sources", "Audio sources", "Lossless sources in the order they're tried", AppIcons.Extension,
+        emptyList(),
+    ),
+    // Audio Lab section page, opened from Audio Lab's Transition row.
+    SettingsCategory(
+        "audio-transition", "Transition", "How one song becomes the next", AppIcons.Animation,
+        listOf(
+            "Transition" to listOf(
+                "Automix", "Automix performance", "Automix length", "Tempo match", "Always mix",
+                "Crossfade", "Keep albums gapless",
+                "Fade on pause and skip", "Fade length", "Skip silence",
+            ),
+        ),
+    ),
+    // Audio Lab section page, opened from Audio Lab's Output row.
+    SettingsCategory(
+        "audio-output", "Output", "Bit-perfect output, USB DAC and DSD", AppIcons.Usb,
+        listOf(
+            "Output" to listOf("Bit-perfect output", "Output precision", "Prefer USB DAC", "DSD over PCM (DoP)"),
         ),
     ),
     SettingsCategory(
-        "audio", "Sound and quality", "Streaming quality, lossless, loudness, effects and bit-perfect output", Icons.Rounded.GraphicEq,
+        "playback", "Playback", "Loading ahead, autoplay, headphones and music videos", AppIcons.PlayCircle,
         listOf(
-            "Streaming quality" to listOf("On Wi-Fi", "On mobile data", "Upgrade quality while playing"),
-            "Lossless" to listOf("Lossless streaming", "Audio sources", "Unmetered networks only"),
-            "Download quality" to listOf("Download quality", "Download on Wi-Fi only"),
-            "Loudness" to listOf("Loudness normalization", "Volume level", "Normalize on the phone speaker"),
-            "Effects" to listOf("Equalizer", "Clarity", "Spatial audio", "System audio effects"),
-            "Output and bit-perfect" to listOf("Bit-perfect output", "Output precision", "Prefer USB DAC"),
+            "Loading ahead" to listOf("Data saver", "Preload upcoming songs", "Preload more songs", "Songs to preload", "Preload whole lossless songs", "Boost preloading on Wi-Fi"),
+            "Autoplay and suggestions" to listOf("Autoplay", "Recommendations", "Smart shuffle", "Songs, not music videos", "Don't repeat songs in current session"),
+            "Headphones and background" to listOf("Resume when headphones connect", "Resume after other apps", "Pause at zero volume", "Background playback", "Media notification buttons", "Stop music on close from recents"),
+            "Music videos" to listOf("Video mode", "Grow video while playing", "Video takes the screen", "Lyrics line stays", "Video quality on Wi-Fi", "Video quality on mobile data", "SponsorBlock", "SponsorBlock categories"),
+            "What's this song?" to listOf("Listen over other apps"),
         ),
     ),
     SettingsCategory(
-        "playback", "Playback", "Automix and crossfade, autoplay, headphones and music videos", Icons.Rounded.PlayCircle,
+        "lyrics", "Lyrics", "Sync, animation, size and sources", AppIcons.Lyrics,
         listOf(
-            "Between songs" to listOf("Automix", "Automix performance", "Crossfade", "Skip silence", "Preload upcoming songs"),
-            "Autoplay and suggestions" to listOf("Autoplay", "Recommendations", "Songs, not music videos", "Smart shuffle", "Don't repeat songs in current session"),
-            "Headphones and the app" to listOf("Resume when headphones connect", "Pause at zero volume", "Background playback", "Stop music on close from recents"),
-            "Music videos" to listOf("SponsorBlock", "SponsorBlock categories"),
-        ),
-    ),
-    SettingsCategory(
-        "lyrics", "Lyrics", "Sync, animation, size and sources", Icons.Rounded.Lyrics,
-        listOf(
-            "Display" to listOf("Synced lyrics", "Lyrics text size", "Lyrics alignment", "Lyrics take the screen"),
+            "Display" to listOf("Synced lyrics", "Lyrics text size", "Lyrics alignment"),
             "Effects" to listOf("Lyrics animation", "Glow on the sung line", "Blur unfocused lyrics"),
+            "Lyrics page" to listOf("Lyrics take the screen", "Keep the screen on for lyrics", "Hide the navigation bar on the lyrics page", "Hide the status bar on the lyrics page"),
+            "Outside the app" to listOf("Lyrics on widgets", "Floating lyrics"),
             "Sources" to listOf("Lyrics sources"),
         ),
     ),
     SettingsCategory(
-        "look", "Appearance", "Theme, colour, glass, language and icon", Icons.Rounded.Palette,
+        "look", "Appearance", "Theme, colour, page layout, glass, language and icon", AppIcons.Palette,
         listOf(
-            "Theme" to listOf("Theme", "Pure black", "Fonts & readability"),
-            "Colour" to listOf("Color from artwork", "Mini player takes the cover's colour", "Artist pages take the photo's colour", "Artist page shade", "Playlist page background", "Material You", "Accent color", "Palette style"),
-            "Glass" to listOf("Lite mode", "Liquid Glass", "Glass style", "Frosted top edge", "Reduce dynamic blur", "Lighter Liquid Glass"),
+            "Theme" to listOf("Theme", "Material look", "Pure black", "Fonts & readability"),
+            "Colour" to listOf("Color from artwork", "Material You", "Accent color", "Palette style", "Mini player takes the cover's colour"),
+            "Pages" to listOf(
+                "Page layout", "Page buttons", "Full-screen playlist covers", "Playlist page background", "Liked Music cover",
+                "Artist pages take the photo's colour", "Artist page shade", "Artist signatures", "Choice menus",
+            ),
+            "Glass" to listOf("Glass style", "Lighter Liquid Glass", "Frosted top edge", "Solid system bars", "Reduce dynamic blur", "Sheet style"),
             "Language and icon" to listOf("App language", "App icon"),
         ),
     ),
     SettingsCategory(
-        "player", "Player", "Layout, background, cover art, Canvas, seek bar and what it shows", Icons.Rounded.Album,
+        "player", "Player", "Layout, background, cover art, Canvas, seek bar and what it shows", AppIcons.Album,
         listOf(
             "Layout" to listOf("Player layout", "Player background", "Player buttons", "Player beside the page"),
-            "Cover art" to listOf("Full-screen cover art", "Match background to cover", "Cover corners", "Moving cover art", "Glow under the cover", "Song change", "Album covers", "Double-tap to skip 10 seconds"),
-            "Animated covers and Canvas" to listOf("Animated covers", "Animated covers on Wi-Fi only", "Moving covers on Home"),
-            "Seek bar" to listOf("Wavy seek bar", "Lyric preview while seeking", "Seek bar thickness", "Seek bar handle", "Seek bar colour", "Seek bar time", "Song part marks"),
-            "On the player" to listOf("Lyrics preview", "Audio quality label", "Audio details page", "Comments button", "Skip to chorus", "Hide volume bar", "Hide song status", "Hide output device", "Show stats for nerds"),
+            "Cover art" to listOf("Full-screen cover art", "Match background to cover", "Cover corners", "Glow under the cover", "Song change", "Album covers"),
+            "Animated covers and Canvas" to listOf("Animated covers", "Moving cover art", "Animated covers on Wi-Fi only", "Moving covers on Home"),
+            "Seek bar" to listOf("Wavy seek bar", "Seek bar waveform", "Lyric preview while seeking", "Seek bar thickness", "Seek bar handle", "Seek bar colour", "Seek bar time", "Song part marks"),
+            "On the player" to listOf("Lyrics preview", "Audio quality label", "Audio details page", "Comments button", "Skip to chorus", "Like button colour", "Double-tap to skip 10 seconds", "Show stats for nerds"),
+            "Hide from the player" to listOf("Hide volume bar", "Hide device volume bar", "Hide song status", "Hide output device"),
         ),
     ),
     SettingsCategory(
-        "motion", "Motion and feel", "Animations, haptics, smoothness and battery", Icons.Rounded.Animation,
+        "motion", "Motion and feel", "Animations, haptics, smoothness and battery", AppIcons.Animation,
         listOf(
-            "Dock" to listOf("Dock animation", "Dock lens"),
-            "Pages and player" to listOf("Opening animation", "Page transitions", "Player opening"),
-            "Feel" to listOf("Haptic feedback"),
-            "Smoothness" to listOf("Performance profile", "High performance mode", "Reduce animation"),
+            "Dock" to listOf("Dock animation", "Dock lens", "Dock slides away", "Hide dock labels"),
+            "Pages and player" to listOf("Opening animation", "Page transitions", "Liquid song start"),
+            "Feel" to listOf("Haptic feedback", "Show tips", "Show tips again"),
+            "Smoothness" to listOf("Performance profile", "High performance mode", "Lite mode", "Reduce animation", "Lite three-dot menu"),
         ),
     ),
     SettingsCategory(
-        "library", "Home and Library", "Tabs, playlists and their covers, artist pages and what's hidden", Icons.Rounded.LibraryMusic,
+        "library", "Home and Library", "Tabs, Home, Library, new releases and what's hidden", AppIcons.LibraryMusic,
         listOf(
-            "Home and tabs" to listOf("Separate Explore tab", "Speed dial", "Streaks on Home", "Wide-screen layout"),
-            "Playlists and songs" to listOf("Playlists in Library", "Full-screen playlist covers", "Import a playlist", "Swipe songs to queue them"),
-            "Artist pages" to listOf("Artist signatures"),
+            "Home and tabs" to listOf("Speed dial", "Streaks on Home", "Daylist on Home", "Podcasts", "Radio tab", "Wide-screen layout"),
+            "Library" to listOf("Playlists in Library", "Import a playlist", "Swipe songs to queue them"),
             "New releases" to listOf("New-release alerts", "Followed artists"),
-            "What's hidden" to listOf("Hide explicit content", "Hidden songs and artists"),
+            "What's hidden" to listOf("Hide explicit content", "Machine-made songs", "Hidden songs and artists"),
         ),
     ),
     SettingsCategory(
-        "data", "Downloads and storage", "Downloads, music on this phone, space used and backups", Icons.Rounded.Storage,
+        "data", "Downloads and storage", "Download quality, offline songs, music on this phone, space used and backups", AppIcons.Storage,
         listOf(
-            "Downloads" to listOf("Downloaded songs", "Smart downloads", "Keep today's mixes offline", "Smart download limit", "Smart download battery", "Stream downloads when online", "Export compatible downloads"),
+            "Downloads" to listOf(
+                "Downloaded songs", "Download on like", "Download quality", "Download on Wi-Fi only", "Stream downloaded songs",
+                "Prefer the download when it's as good", "Export compatible downloads",
+            ),
+            "Smart downloads" to listOf("Smart downloads", "Keep today's mixes offline", "Smart download limit", "Smart download battery"),
             "Music on this phone" to listOf("Local music folder", "Filter non-music audio"),
-            "Space used" to listOf("Song cache limit", "Clear song cache", "Clear image cache", "Delete downloaded updates"),
+            "Space used" to listOf("Song cache limit", "Clear song cache", "Cache playlists", "Clear playlist cache", "Clear image cache", "Delete downloaded updates"),
             "Backup" to listOf("Export data", "Import data"),
         ),
     ),
     SettingsCategory(
-        "history", "Listening history", "Replay, Wrapped, syncing and clearing what you've played", Icons.Rounded.History,
+        "history", "Listening history", "Replay, Wrapped, syncing and clearing what you've played", AppIcons.History,
         listOf(
             "Your year" to listOf("Replay", "Wrapped"),
             "Syncing" to listOf("Sync listening history", "Pause account sync", "Listens from YouTube Music"),
@@ -143,23 +242,47 @@ internal val SETTINGS_CATEGORIES = listOf(
         ),
     ),
     SettingsCategory(
-        "about", "About", "Updates, source code and diagnostics", Icons.Rounded.Info,
+        "updates", "Updates", "What's new and checking for new versions", AppIcons.Update,
         listOf(
             "Updates" to listOf("What's new", "Check for updates", "Check for updates automatically"),
-            "Community" to listOf("Melodix community", "Support Melodix", "Star on GitHub", "Source code"),
+        ),
+    ),
+    SettingsCategory(
+        "about", "About", "Source code, community, help and privacy", AppIcons.Info,
+        listOf(
             "Developers" to listOf("justshivv", "aerluc"),
-            "Help" to listOf("Show the welcome again", "Count this phone in usage numbers", "Export diagnostics"),
+            "Community" to listOf("Melodix community", "Contributors", "Source code", "Star on GitHub", "Support Melodix"),
+            "Help" to listOf("Show the welcome again", "Export diagnostics"),
+            "Privacy" to listOf("Count this phone in usage numbers"),
         ),
     ),
 )
 
 /** How the main Settings page groups its pages: what's yours, how it sounds, how it looks, the app. */
+/**
+ * Pages that live inside another page rather than on the main list: page to
+ * the page that opens it. Back from a nested page returns to its parent, and
+ * search names a nested setting by its parent page and its group.
+ */
+internal val NESTED_PAGES = mapOf("discordcard" to "account", "amazonmatches" to "account", "audio-equalizer" to "audio", "audio-effects" to "audio", "audio-quality" to "audio", "audio-sources" to "audio-quality", "audio-transition" to "audio", "audio-output" to "audio", "audio-room" to "audio-effects")
+
+/**
+ * A page whose sections are pages of their own: parent page to its section
+ * pages, in order. The parent shows one row per section page and nothing
+ * else of theirs; each section's settings live on its own page, claimed
+ * there exactly once. A section page is an ordinary category, so search,
+ * folds and notes work on it unchanged.
+ */
+internal val PAGE_CHILDREN = mapOf(
+    "audio" to listOf("audio-equalizer", "audio-effects", "audio-quality", "audio-transition", "audio-output"),
+)
+
 internal val SETTINGS_HOME = listOf(
     "You" to listOf("account", "history"),
     "Listening" to listOf("audio", "playback", "lyrics"),
     "Look and feel" to listOf("look", "player", "motion"),
     "Your music" to listOf("library", "data"),
-    "App" to listOf("about"),
+    "App" to listOf("updates", "about"),
 )
 
 /** For a setting no category names: the page its old section belongs on. */
@@ -176,10 +299,13 @@ internal val SECTION_HOME = mapOf(
     "Storage" to "data",
     "Your data" to "data",
     "Your music server" to "account",
+    "Music Assistant" to "account",
+    "Telegram" to "account",
     "Last.fm (optional)" to "account",
     "Discord" to "account",
     "ListenBrainz (optional)" to "account",
     "Import" to "library",
+    "Import data" to "account",
     "Miscellaneous" to "player",
     "Advanced" to "about",
 )

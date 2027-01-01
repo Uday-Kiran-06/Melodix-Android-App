@@ -52,9 +52,12 @@ object ShareCard {
     const val SIZE = 1080
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    /** Shares [song]'s link with its card attached; just the link if the card can't be made. */
-    fun share(context: Context, song: Song, positionMs: Long = 0, durationMs: Long = 0) {
-        val link = "https://music.youtube.com/watch?v=${song.videoId}"
+    /**
+     * Shares [song]'s link with its card attached; just the link if the card can't be made.
+     * With [fromHere], the link starts where the song is now ([positionMs]).
+     */
+    fun share(context: Context, song: Song, positionMs: Long = 0, durationMs: Long = 0, fromHere: Boolean = false) {
+        val link = com.opentune.ui.Links.songLink(song.videoId, if (fromHere) positionMs else 0)
         scope.launch {
             val bitmap = runCatching {
                 val cover = loadImage(context, song.thumbnailUrl, SIZE)
@@ -110,19 +113,14 @@ object ShareCard {
     val saveNeedsPermission get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
 
     /**
-     * Writes [bitmap] as a PNG to Pictures/OpenTune, where the gallery finds
+     * Writes [bitmap] as a PNG to Pictures/Melodix, where the gallery finds
      * it. From Android 10 this goes through MediaStore with no permission;
      * before that it needs WRITE_EXTERNAL_STORAGE, which the caller asks for.
      */
     suspend fun saveImage(context: Context, bitmap: Bitmap, fileName: String): Uri = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-        }
+        val values = pictureValues(fileName, Build.VERSION.SDK_INT)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            values.put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Melodix")
-            values.put(MediaStore.Images.Media.IS_PENDING, 1)
             val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             val uri = resolver.insert(collection, values) ?: error("Couldn't add the picture")
             try {
@@ -141,6 +139,19 @@ object ShareCard {
             @Suppress("DEPRECATION")
             values.put(MediaStore.Images.Media.DATA, file.absolutePath)
             resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: Uri.fromFile(file)
+        }
+    }
+
+    /**
+     * What the media store is told about a picture saved as [fileName]: a PNG, and from
+     * Android 10 ([sdk] 29) its folder, Pictures/Melodix, held back from other apps until written.
+     */
+    internal fun pictureValues(fileName: String, sdk: Int): ContentValues = ContentValues().apply {
+        put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+        if (sdk >= Build.VERSION_CODES.Q) {
+            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Melodix")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
         }
     }
 
@@ -318,7 +329,7 @@ object ShareCard {
     }
 
     /** How wide [drawBrand] draws at [height]: the mark, a gap and the name. */
-    internal fun brandWidth(height: Float): Float = height * 1.05f + height * 0.35f + brandPaint(height, Color.WHITE).measureText(BRAND)
+    internal fun brandWidth(height: Float): Float = height * MARK_ASPECT + height * 0.35f + brandPaint(height, Color.WHITE).measureText(BRAND)
 
     /**
      * The Melodix mark and name, [height] tall, ending at [right] and centred
@@ -328,26 +339,15 @@ object ShareCard {
         val text = brandPaint(height, colour)
         val textW = text.measureText(BRAND)
         c.drawText(BRAND, right - textW, centerY - (text.ascent() + text.descent()) / 2f, text)
-        val markW = height * 1.05f
+        val markW = height * MARK_ASPECT
         val left = right - textW - height * 0.35f - markW
-        val logo = runCatching {
-            android.graphics.BitmapFactory.decodeResource(
-                com.opentune.OpenTuneApp.instance.resources,
-                com.opentune.R.drawable.melodix_foreground
-            )
-        }.getOrNull()
-        if (logo != null) {
-            val dest = RectF(left, centerY - height / 2f, left + markW, centerY + height / 2f)
-            c.drawBitmap(logo, null, dest, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        } else {
-            val path = com.opentune.ui.components.markPath().asAndroidPath()
-            val s = height / (MARK_BOTTOM - MARK_TOP)
-            c.save()
-            c.translate(left - MARK_LEFT * s, centerY - height / 2f - MARK_TOP * s)
-            c.scale(s, s)
-            c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colour })
-            c.restore()
-        }
+        val path = com.opentune.ui.components.markPath().asAndroidPath()
+        val s = height / (MARK_BOTTOM - MARK_TOP)
+        c.save()
+        c.translate(left - MARK_LEFT * s, centerY - height / 2f - MARK_TOP * s)
+        c.scale(s, s)
+        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colour })
+        c.restore()
     }
 
     private const val BRAND = "Melodix"

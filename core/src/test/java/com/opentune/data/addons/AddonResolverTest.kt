@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.opentune.data.model.Song
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -18,7 +19,11 @@ class AddonResolverTest {
         assertEquals("OpenTune device verification failed", AddonResolver.failureDescription("searching catalogue",
             FirstPartyAddonAuth.VerificationFailure("OpenTune device verification failed")))
         assertEquals("checking audio header: connection timed out", AddonResolver.failureDescription("checking audio header", java.net.SocketTimeoutException("https://private.example/token")))
-        assertEquals("searching catalogue: HTTP 429 · rate limited; retry in 12s", AddonResolver.failureDescription("searching catalogue", AddonHttp.Failure(429, 12)))
+        assertEquals("searching catalogue: rate limited; retry in 12s", AddonResolver.failureDescription("searching catalogue", AddonHttp.Failure(429, 12)))
+        assertEquals("resolving audio: No CD-quality FLAC version of this track is available. Try Hi-Res or Auto quality.",
+            AddonResolver.failureDescription("resolving audio", AddonHttp.Failure(404, code = "ceiling_lossless", serverMessage = "raw server words")))
+        assertEquals("resolving audio: the add-on's own sentence",
+            AddonResolver.failureDescription("resolving audio", AddonHttp.Failure(500, code = "some_future_code", serverMessage = "the add-on's own sentence")))
         assertEquals("resolving audio: invalid JSON response", AddonResolver.failureDescription("resolving audio", org.json.JSONException("private query token")))
         val badUrl = assertThrows(AddonStreamException::class.java) {
             AddonProtocol.stream("""{"url":"https://user:secret@private.example/file?token=secret","quality":"LOSSLESS"}""")
@@ -257,5 +262,83 @@ class AddonResolverTest {
         assertTrue(AddonResolver.notePaused("paused-test", AddonHttp.Failure(503, 21_600, paused = true)))
         assertTrue(AddonResolver.paused("paused-test"))
         assertFalse(AddonResolver.paused("another"))
+    }
+
+    /**
+     * The shape that played in BitChord and not here: a YouTube title with the film in it and one
+     * singer credited, against a catalogue listing the plain title, both singers and a master a
+     * few seconds longer, served as a FLAC with an ID3 tag in front.
+     */
+    @Test fun aPackagedTitleAndPartialCreditFindTheTaggedFlac() = runBlocking {
+        add("unified")
+        val searched = mutableListOf<String>()
+        val packaged = Song(videoId = "paniyon", title = "Paniyon Sa (From \"Satyamev Jayate\")", artist = "Atif Aslam", thumbnailUrl = null)
+        val client = AddonClient("https://unified.example/", { url ->
+            when {
+                "manifest.json" in url -> """{"id":"unified","name":"Unified","version":"1"}"""
+                "/search" in url -> {
+                    searched += url.toHttpUrl().queryParameter("q").orEmpty()
+                    """{"tracks":[{"id":"paniyon","title":"Paniyon Sa","artist":"Atif Aslam, Tulsi Kumar","album":"Satyamev Jayate","duration":249}]}"""
+                }
+                else -> """{"url":"https://cdn.example/paniyon.flac","quality":"LOSSLESS"}"""
+            }
+        })
+        val tag = ByteArray(1_010).apply { "ID3".toByteArray().copyInto(this); this[3] = 4; this[8] = 7; this[9] = 0x68 } // 1000-byte body
+        val file = tag + header(24, 48_000, seconds = 249)
+        val lines = mutableListOf<String>()
+        val result = AddonResolver.resolve(packaged, 245_000, clientFor = { client }, report = { lines += it },
+            probe = { _, size, _ -> file.copyOf(minOf(size, file.size)) })
+        assertNotNull(lines.joinToString("\n"), result)
+        assertEquals(24, result!!.bits); assertEquals(48_000, result.sampleRate)
+        assertEquals("paniyon sa atif aslam", searched.first())
+        assertTrue(lines.contains("Unified: verified FLAC"))
+    }
+
+    /** An add-on with a Dolby quality: Atmos when asked for it, FLAC otherwise. */
+    private fun dolbyClient(base: String) = AddonClient(base, { url ->
+        calls += url
+        val name = AddonProtocol.url(base).host.substringBefore('.')
+        when {
+            "manifest.json" in url -> """{"id":"$name","name":"$name","version":"1","settings":[{"key":"quality","default":"LOSSLESS","options":[{"value":"HI_RES_LOSSLESS"},{"value":"LOSSLESS"},{"value":"DOLBY_ATMOS"}]}]}"""
+            "/search" in url -> """{"tracks":[{"id":"right","title":"Wo Noor","artist":"AP Dhillon","duration":180}]}"""
+            "DOLBY_ATMOS" in url -> """{"url":"https://cdn.example/atmos.mp4","codec":"eac3-joc"}"""
+            else -> """{"url":"https://cdn.example/file.flac","codec":"flac"}"""
+        }
+    })
+    private val eac3 = byteArrayOf(0x0b, 0x77) + ByteArray(62)
+    private suspend fun resolveDolby(wanted: Boolean, download: Boolean = false, dolbyBytes: ByteArray = eac3): AddonStream? =
+        AddonResolver.resolve(song, 180000, download, clientFor = ::dolbyClient,
+            probe = { url, size, _ -> if ("atmos" in url) dolbyBytes.copyOf(minOf(size, dolbyBytes.size)) else header(24, 96_000).copyOf(size) },
+            dolby = { wanted })
+
+    @Test fun dolbyIsAskedForAndPlayedOnlyWhenWanted() = runBlocking {
+        add("atmos")
+        val dolby = resolveDolby(wanted = true)!!
+        assertEquals("eac3-joc", dolby.codec)
+        assertEquals("DOLBY_ATMOS", dolby.tier)
+        calls.clear()
+        val flac = resolveDolby(wanted = false)!!
+        assertEquals("flac", flac.codec)
+        assertFalse(calls.any { "DOLBY_ATMOS" in it })
+    }
+
+    @Test fun downloadsNeverTakeDolby() = runBlocking {
+        add("atmos")
+        assertEquals("flac", resolveDolby(wanted = true, download = true)!!.codec)
+        assertFalse(calls.any { "DOLBY_ATMOS" in it })
+    }
+
+    @Test fun aFileThatIsNotDolbyFallsBackToLossless() = runBlocking {
+        add("atmos")
+        val result = resolveDolby(wanted = true, dolbyBytes = "<html>gone</html>".toByteArray())!!
+        assertTrue(calls.any { "DOLBY_ATMOS" in it })
+        assertEquals("flac", result.codec)
+        assertEquals(24, result.bits)
+    }
+
+    @Test fun anEncryptedDolbyFileIsRefused() = runBlocking {
+        add("atmos")
+        val protectedMp4 = byteArrayOf(0, 0, 0, 24) + "ftypmp42".toByteArray() + ByteArray(12) + "moovencasinfec-3".toByteArray()
+        assertEquals("flac", resolveDolby(wanted = true, dolbyBytes = protectedMp4)!!.codec)
     }
 }

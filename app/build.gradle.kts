@@ -6,6 +6,16 @@ plugins {
 }
 
 android {
+    packaging {
+        // BouncyCastle (ML-KEM, via :shared) and jspecify both carry this OSGi manifest; neither is needed in an APK.
+        resources.excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+    }
+    lint {
+        // AGP 8.10's lint can't follow the class hierarchy of classes Kotlin 2.4 compiles, so it
+        // reports every Activity and Service in the manifests as not extending one. Off until the
+        // Android Gradle plugin is moved up; the compiler checks the same thing.
+        disable += "Instantiatable"
+    }
     namespace = "com.opentune"
     // InnerTubeX's AAR is compiled against 37; targetSdk (runtime behaviour) stays 36.
     compileSdk = 37
@@ -14,14 +24,13 @@ android {
         applicationId = "com.melodix.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 49
-        versionName = "1.2.1"
+        versionCode = 50
+        versionName = "1.3.0"
         // This version's store changelog, shown as What's new when a release
         // goes out before the app's own notes for it are written.
         val changelog = rootProject.file("fastlane/metadata/android/en-US/changelogs/$versionCode.txt")
-            .takeIf { it.exists() }?.readText().orEmpty().replace("\r", "").trim()
-        val escapedChangelog = changelog.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
-        buildConfigField("String", "CHANGELOG", "\"$escapedChangelog\"")
+            .takeIf { it.exists() }?.readText(Charsets.UTF_8).orEmpty().replace("\r", "").trim()
+        buildConfigField("String", "CHANGELOG", "\"" + changelog.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -74,6 +83,13 @@ android {
             }
         }
     }
+    // Telegram as a music source runs on TDLib, built from pinned sources by
+    // third_party/tdlib/build-android.sh into third_party/tdlib/out (not checked in; CI builds and
+    // caches it, see .github/workflows/tdlib.yml). TDLib's own JsonClient.java, which the library
+    // binds to, is checked in beside the script. Without the libraries the app still builds for
+    // tests and local runs, with Telegram unavailable; an APK that ships can't (see below).
+    sourceSets["main"].java.srcDir(rootProject.file("third_party/tdlib/java"))
+    sourceSets["main"].jniLibs.srcDir(rootProject.file("third_party/tdlib/out/jniLibs"))
     // No encrypted dependency report in the APK: only Google can read it, and
     // F-Droid-style repositories (IzzyOnDroid) flag it.
     dependenciesInfo {
@@ -112,20 +128,25 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.animation:animation")
     // Full Material 3 color schemes from one seed color: accent picker and
     // artwork-tinted themes. Also quantizes artwork into a seed.
     implementation("com.materialkolor:material-kolor:4.0.0")
     // Frosted glass behind the floating nav bar and mini player.
     implementation("dev.chrisbanes.haze:haze:1.7.1")
+    implementation("sh.calvin.reorderable:reorderable:3.1.0")
     // Apple-style Liquid Glass (lens refraction, highlights) on Android 13+.
     implementation("io.github.kyant0:backdrop:2.0.0-alpha03")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
+    // The system splash on every Android, handing over to the opening mark.
+    implementation("androidx.core:core-splashscreen:1.0.1")
+    // Installs the baseline profile below on first opens after an update.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     // Services, library, settings and the player service, shared with the watch app.
@@ -159,3 +180,26 @@ dependencies {
 
 
 
+
+/*
+ * An APK that ships has TDLib in it: a release package (and, on CI or with -PrequireTdlib=true,
+ * any package) fails when a library is missing instead of going out without Telegram. Unit tests,
+ * lint and local debug builds don't need them.
+ */
+val tdlibAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+val requireTdlibEverywhere = providers.gradleProperty("requireTdlib").map { it.toBoolean() }.getOrElse(false) ||
+        providers.environmentVariable("CI").map { it == "true" }.getOrElse(false)
+val checkTdlib = tasks.register("checkTdlibLibraries") {
+    val dir = rootProject.file("third_party/tdlib/out/jniLibs")
+    doLast {
+        val missing = tdlibAbis.filterNot { dir.resolve("$it/libtdjsonjava.so").isFile }
+        if (missing.isNotEmpty()) throw GradleException(
+            "TDLib isn't built for ${missing.joinToString()}: run third_party/tdlib/build-android.sh " +
+                    "(see third_party/tdlib/README.md). An APK without it would have no Telegram."
+        )
+    }
+}
+// The tasks that write an APK or a bundle, nothing that unit tests or lint run.
+val packagingTasks = setOf("packageRelease", "packageReleaseBundle") +
+        (if (requireTdlibEverywhere) setOf("packageDebug", "packageDebugBundle") else emptySet())
+tasks.matching { it.name in packagingTasks }.configureEach { dependsOn(checkTdlib) }

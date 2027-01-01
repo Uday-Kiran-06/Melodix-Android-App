@@ -1,4 +1,5 @@
 import type { DiscordPresenceOptions } from '@opentune/shared/bridge';
+import { isDesktop } from '@/desktop/desktop';
 import { APPLE_ORIGINS, useAppleAccess } from '@/data/apple/artistArt';
 import { useAppleSettings } from '@/data/apple/motionArt';
 import { useHostAccess } from '@/extension/useHostAccess';
@@ -69,7 +70,9 @@ export function AppleMusicToggles() {
  */
 const LYRIC_ONLY_ORIGINS = LYRIC_EXTENSION_ORIGINS.filter((o) => !APPLE_ORIGINS.includes(o));
 export function LyricSourcesAccess() {
-  return <HostAccessValue {...useHostAccess(LYRIC_ONLY_ORIGINS)} />;
+  const access = useHostAccess(LYRIC_ONLY_ORIGINS);
+  // The desktop app reaches every lyric provider it offers without asking.
+  return <HostAccessValue {...(isDesktop ? { access: 'granted' as const, request: () => undefined } : access)} />;
 }
 
 /** The Spotify row's words and button (SpotifyLibraryScreen's states). */
@@ -85,7 +88,7 @@ export function SpotifyIntegration() {
       ? { label: 'Connect', run: () => connect.mutate(true) }
       : !signedIn
         ? { label: 'Retry', run: () => retry.mutate() }
-        : { label: 'Disconnect', run: () => connect.mutate(false) };
+        : { label: isDesktop ? 'Sign Out' : 'Disconnect', run: () => connect.mutate(false) };
   return (
     <span className={settingsUi.value}>
       <span title={auth.auth.problem ?? undefined}>{spotifyText(auth)}</span>
@@ -100,7 +103,7 @@ function spotifyText(auth: SpotifyAuthStatus): string {
   if (auth.state === 'checking') return 'Checking…';
   if (auth.state === 'unavailable') return 'Not available in this version yet';
   const { browserSignedIn, connected, signedIn, user } = auth.auth;
-  if (!browserSignedIn) return 'Not signed in in this browser';
+  if (!browserSignedIn) return isDesktop ? 'Not signed in' : 'Not signed in in this browser';
   if (!connected) return 'Disconnected';
   return signedIn ? `Signed in as ${user?.name ?? 'your account'}` : 'Couldn’t read your account';
 }
@@ -128,7 +131,7 @@ export function DiscordIntegration() {
 
 function discordText(status: DiscordStatus): string {
   if (status.state === 'checking') return 'Checking…';
-  if (status.state === 'unavailable') return 'Needs the OpenTune extension';
+  if (status.state === 'unavailable') return 'Needs the NepTune extension';
   const { available, connected, enabled, user, gateway, problem } = status.discord;
   if (!available) return 'Update the extension to 0.1.4 or later';
   if (!connected || !user) return 'Not connected';
@@ -213,7 +216,7 @@ export function DiscordSettings() {
               <span>Name</span>
               <input
                 className={settingsUi.input}
-                placeholder="OpenTune"
+                placeholder="NepTune"
                 value={options.activityName}
                 onChange={(e) => set({ activityName: e.currentTarget.value })}
               />
@@ -251,13 +254,13 @@ export function DiscordSettings() {
                 />
               </label>
             )}
-            <Toggle label="OpenTune button" checked={options.button2Visible} onChange={(v) => set({ button2Visible: v })} />
+            <Toggle label="NepTune button" checked={options.button2Visible} onChange={(v) => set({ button2Visible: v })} />
             {options.button2Visible && (
               <label className={settingsUi.controlRow}>
-                <span>OpenTune button text</span>
+                <span>NepTune button text</span>
                 <input
                   className={settingsUi.input}
-                  placeholder="Visit OpenTune"
+                  placeholder="Visit NepTune"
                   maxLength={32}
                   value={options.button2Text}
                   onChange={(e) => set({ button2Text: e.currentTarget.value })}
@@ -268,9 +271,9 @@ export function DiscordSettings() {
         )}
       </section>
       <p className={settingsUi.footer}>
-        This uses your Discord account’s own token, which Discord’s terms don’t allow. Button text can use {'{song_name}'},{' '}
+        {isDesktop ? '' : 'This uses your Discord account’s own token, which Discord’s terms don’t allow. '}Button text can use {'{song_name}'},{' '}
         {'{artist_name}'} and {'{album_name}'}, up to 32 characters: Discord drops a card with a longer label. A web address as the
-        OpenTune button’s text makes the button open it.
+        NepTune button’s text makes the button open it.
       </p>
     </>
   );

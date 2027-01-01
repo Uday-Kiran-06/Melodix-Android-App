@@ -20,6 +20,7 @@ import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import com.opentune.data.model.LikeStatus
 import com.opentune.data.model.PlaylistPrivacy
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -61,22 +62,27 @@ import java.util.Locale
  * from the stored cookie; no long-lived token is ever minted or stored.
  */
 object Innertube {
-    /** Region from the device's network country or system locale; never precise location. */
+    /**
+     * Region from the device's network country or system locale; never precise location.
+     * Only a country YouTube Music serves: see [SupportedLocales].
+     */
     @Volatile var regionOverride: String? = null
     val currentRegion: String
         get() = (regionOverride ?: Locale.getDefault().country).uppercase(Locale.ROOT)
-            .takeIf { it.matches(Regex("[A-Z]{2}")) } ?: "US"
+            .takeIf { it.matches(Regex("[A-Z]{2}")) }?.let(SupportedLocales::region) ?: "US"
 
-    /** The UI language as YouTube spells it (hl). */
+    /** The UI language as YouTube spells it (hl), or English for one it doesn't take. */
     val currentLanguage: String
         get() {
-            val raw = Locale.getDefault().language.ifEmpty { "en" }
-            return when (raw.lowercase(Locale.ROOT)) {
-                "iw" -> "he"
-                "in" -> "id"
-                "ji" -> "yi"
-                else -> raw
-            }
+            val raw = Locale.getDefault().language.ifEmpty { "en" }.lowercase(Locale.ROOT)
+            return SupportedLocales.language(
+                when (raw) {
+                    "iw" -> "he"
+                    "in" -> "id"
+                    "ji" -> "yi"
+                    else -> raw
+                },
+            )
         }
 
     private val acceptLanguageHeader: String
@@ -278,7 +284,7 @@ object Innertube {
         Log.d(
             TAG,
             "acting as channel pageId=${pageId ?: "none"} authUser=${authUser ?: "as-is"} " +
-                "(override=${channelOverride != null})",
+                    "(override=${channelOverride != null})",
         )
     }
 
@@ -393,9 +399,9 @@ object Innertube {
                     Log.d(
                         TAG,
                         "session scope: authUser=${fresh.authUser} " +
-                            "pageId=${fresh.pageId ?: "none"} " +
-                            "dataSyncId=${if (fresh.dataSyncId != null) "present" else "none"} " +
-                            "cver=${fresh.clientVersion ?: WEB_REMIX_VERSION}",
+                                "pageId=${fresh.pageId ?: "none"} " +
+                                "dataSyncId=${if (fresh.dataSyncId != null) "present" else "none"} " +
+                                "cver=${fresh.clientVersion ?: WEB_REMIX_VERSION}",
                     )
                 }
         }
@@ -468,7 +474,7 @@ object Innertube {
 
     private const val WEB_USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-            "(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
+                "(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -526,6 +532,8 @@ object Innertube {
                 Log.d(TAG, "not retrying, request timed out: ${e.message}")
                 throw e
             } catch (e: IOException) {
+                // Nothing has been answered for a while: another go right away only keeps the radio on.
+                if (StreamResolver.struggling) throw e
                 Log.d(TAG, "retrying: ${e.message}")
             }
             delay(backoff)
@@ -624,11 +632,50 @@ object Innertube {
      * The watch queue that YouTube Music would play after [videoId] — the
      * "RDAMVM" radio mix. Used to keep AutoPlay going past the last track.
      */
-    suspend fun next(videoId: String): JsonObject = postMusic("next") {
-        put("videoId", videoId)
-        put("playlistId", "RDAMVM$videoId")
-        put("isAudioOnly", true)
+    suspend fun next(videoId: String): JsonObject {
+        val account = cookie
+        val nowNanos = System.nanoTime()
+        val asked = synchronized(nextAnswers) {
+            nextAnswers.entries.removeAll { nowNanos - it.value.atNanos > NEXT_KEPT_NANOS }
+            nextAnswers[videoId]?.takeIf { it.account == account } ?: run {
+                val answer = nextScope.async {
+                    postMusic("next") {
+                        put("videoId", videoId)
+                        put("playlistId", "RDAMVM$videoId")
+                        put("isAudioOnly", true)
+                    }
+                }
+                NextAnswer(account, nowNanos, answer).also { kept ->
+                    nextAnswers[videoId] = kept
+                    // A failure is not an answer: whoever was waiting hears of it, and the next ask goes out again.
+                    answer.invokeOnCompletion { failure ->
+                        if (failure != null) synchronized(nextAnswers) { if (nextAnswers[videoId] === kept) nextAnswers.remove(videoId) }
+                    }
+                }
+            }
+        }
+        val answer = asked.answer.await()
+        if (com.opentune.data.library.AiMark.inWatchResponse(answer.toString())) {
+            com.opentune.data.library.AiShieldStore.markSong(videoId)
+        }
+        return answer
     }
+
+    /**
+     * [next]'s answers, by song, for a few minutes.
+     *
+     * One song starting used to send this request four or five times, some 46 KB each
+     * (measured, #119): autoplay, lyrics and the player each ask, and none knew of the
+     * others. The answer is the same for all of them, so the first to ask starts the
+     * request and the rest are given its answer, while it's in flight and for
+     * [NEXT_KEPT_NANOS] after. Kept against the account that asked: a different one
+     * gets its own. It runs on its own, so lyrics being dropped as the song changes
+     * doesn't take the answer away from autoplay, still waiting on it.
+     */
+    private class NextAnswer(val account: String?, val atNanos: Long, val answer: kotlinx.coroutines.Deferred<JsonObject>)
+    private val nextAnswers = HashMap<String, NextAnswer>()
+    private val nextScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+    private const val NEXT_KEPT_NANOS = 5L * 60 * 1_000_000_000L
 
     /**
      * A mix's songs as YouTube Music's player has them: the watch queue for
@@ -748,11 +795,11 @@ object Innertube {
          */
         val looksLikeBotCheck: Boolean
             get() = !isAgeGate && (
-                reason.contains("bot", ignoreCase = true) ||
-                    reason.contains("unusual traffic", ignoreCase = true) ||
-                    reason.contains("sign in", ignoreCase = true) ||
-                    reason.contains("login_required", ignoreCase = true)
-                )
+                    reason.contains("bot", ignoreCase = true) ||
+                            reason.contains("unusual traffic", ignoreCase = true) ||
+                            reason.contains("sign in", ignoreCase = true) ||
+                            reason.contains("login_required", ignoreCase = true)
+                    )
 
         /**
          * Whether the track is gated on the viewer's age rather than refused.
@@ -767,9 +814,9 @@ object Innertube {
          */
         val isAgeGate: Boolean
             get() = reason.contains("confirm your age", ignoreCase = true) ||
-                reason.contains("age-restricted", ignoreCase = true) ||
-                reason.contains("age restricted", ignoreCase = true) ||
-                reason.contains("inappropriate for some users", ignoreCase = true)
+                    reason.contains("age-restricted", ignoreCase = true) ||
+                    reason.contains("age restricted", ignoreCase = true) ||
+                    reason.contains("inappropriate for some users", ignoreCase = true)
 
         /**
          * Whether asking again can only ever get the same answer — a takedown,
@@ -854,9 +901,9 @@ object Innertube {
             Log.w(
                 TAG,
                 "player response has no playbackTracking for $videoId " +
-                    "(status=${playability?.get("status")?.jsonPrimitive?.content}, " +
-                    "reason=${playability?.get("reason")?.jsonPrimitive?.content}, " +
-                    "sts=${signatureTimestamp ?: "none"})",
+                        "(status=${playability?.get("status")?.jsonPrimitive?.content}, " +
+                        "reason=${playability?.get("reason")?.jsonPrimitive?.content}, " +
+                        "sts=${signatureTimestamp ?: "none"})",
             )
             return null
         }
@@ -1118,8 +1165,24 @@ object Innertube {
     }
 
     suspend fun deletePlaylist(playlistId: String) {
-        requireSession()
-        postMusic("playlist/delete") { put("playlistId", playlistId.removePrefix("VL")) }
+        try {
+            requireSession()
+            postMusic("playlist/delete") { put("playlistId", playlistId.removePrefix("VL")) }
+        } finally {
+            playlistEdited(playlistId, null)
+        }
+    }
+
+    /**
+     * Told after one of the account's playlists was changed from here (added to, taken from,
+     * moved, renamed, deleted), with its id without `VL`, so a copy kept of its page isn't shown
+     * as it was. [removed] holds the set-video-ids taken out when that was the whole change and
+     * it went through; null means anything may have changed, a refused or broken edit included.
+     */
+    @Volatile var onPlaylistEdited: (playlistId: String, removed: Set<String>?) -> Unit = { _, _ -> }
+
+    private fun playlistEdited(playlistId: String, removed: Set<String>?) {
+        runCatching { onPlaylistEdited(playlistId.removePrefix("VL"), removed) }
     }
 
     /**
@@ -1131,19 +1194,28 @@ object Innertube {
      */
     private suspend fun editPlaylist(
         playlistId: String,
+        removed: Set<String>? = null,
         actions: JsonArrayBuilder.() -> Unit,
     ): JsonObject {
-        requireSession()
-        val response = postMusic("browse/edit_playlist") {
-            // The edit endpoint takes the raw id; `VL` is the browse prefix.
-            put("playlistId", playlistId.removePrefix("VL"))
-            putJsonArray("actions", actions)
+        var done = false
+        try {
+            requireSession()
+            val response = postMusic("browse/edit_playlist") {
+                // The edit endpoint takes the raw id; `VL` is the browse prefix.
+                put("playlistId", playlistId.removePrefix("VL"))
+                putJsonArray("actions", actions)
+            }
+            val status = response["status"]?.jsonPrimitive?.contentOrNull
+            if (status != null && status != "STATUS_SUCCEEDED") {
+                error(com.opentune.i18n.Tr.f("YouTube Music refused the edit ({0})", status))
+            }
+            done = true
+            return response
+        } finally {
+            // A request that timed out may still have gone through: only a finished
+            // removal says exactly what changed.
+            playlistEdited(playlistId, removed?.takeIf { done })
         }
-        val status = response["status"]?.jsonPrimitive?.contentOrNull
-        if (status != null && status != "STATUS_SUCCEEDED") {
-            error(com.opentune.i18n.Tr.f("YouTube Music refused the edit ({0})", status))
-        }
-        return response
     }
 
     /**
@@ -1192,7 +1264,7 @@ object Innertube {
      * which of them to drop.
      */
     suspend fun removeFromPlaylist(playlistId: String, entries: List<Pair<String, String>>) {
-        editPlaylist(playlistId) {
+        editPlaylist(playlistId, removed = entries.mapTo(HashSet()) { it.first }) {
             entries.forEach { (setVideoId, videoId) ->
                 addJsonObject {
                     put("action", "ACTION_REMOVE_VIDEO")
@@ -1208,6 +1280,15 @@ object Innertube {
             addJsonObject {
                 put("action", "ACTION_SET_PLAYLIST_NAME")
                 put("playlistName", title)
+            }
+        }
+    }
+
+    suspend fun setPlaylistDescription(playlistId: String, description: String) {
+        editPlaylist(playlistId) {
+            addJsonObject {
+                put("action", "ACTION_SET_PLAYLIST_DESCRIPTION")
+                put("playlistDescription", description)
             }
         }
     }
@@ -1322,6 +1403,12 @@ object Innertube {
     private const val WEB_VERSION = "2.20251101.00.00"
 
     /** A video's watch page as YouTube's site has it, for where its comments start. */
+    /** What YouTube Music makes of a link: a page (a podcast show, playlist, channel) or a song. */
+    suspend fun resolveMusicUrl(url: String): JsonObject = postMusic("navigation/resolve_url") { put("url", url) }
+
+    /** The same asked of YouTube's own site, which also knows channel handles (@name, /c/name, /user/name). */
+    suspend fun resolveWebUrl(url: String): JsonObject = postWeb("navigation/resolve_url") { put("url", url) }
+
     suspend fun webNext(videoId: String): JsonObject = postWeb("next") { put("videoId", videoId) }
 
     /** The next page of a video's comments, from a continuation [token]. */
@@ -1331,6 +1418,17 @@ object Innertube {
     suspend fun createComment(params: String, text: String): JsonObject = postWeb("comment/create_comment", attempts = 1) {
         put("commentText", text)
         put("createCommentParams", params)
+    }
+
+    /** Posts [text] as a reply, with the parameters YouTube gave the signed-in reply box of a comment. */
+    suspend fun createCommentReply(params: String, text: String): JsonObject = postWeb("comment/create_comment_reply", attempts = 1) {
+        put("commentText", text)
+        put("createReplyParams", params)
+    }
+
+    /** Does what YouTube's comment buttons do (like, unlike, delete): [action] as the button carries it. */
+    suspend fun performCommentAction(action: String): JsonObject = postWeb("comment/perform_comment_action", attempts = 1) {
+        put("actions", JsonArray(listOf(JsonPrimitive(action))))
     }
 
     /**
