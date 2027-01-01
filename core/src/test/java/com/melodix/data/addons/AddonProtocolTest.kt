@@ -131,6 +131,6 @@ class AddonProtocolTest {
         assertEquals(1, plain.size); assertTrue("manifest.json" in plain.single())
         assertEquals(2, identified.size)
         assertFalse(AddonProtocol.manifest(manifest.replace("\"name\"", "\"identifyClient\":0,\"name\"")).identifyClient)
-        assertEquals(mapOf("X-Client" to "NepTune"), AddonHttp.CLIENT)
+        assertEquals(mapOf("X-Client" to "Melodix"), AddonHttp.CLIENT)
     }
 }

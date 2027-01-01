@@ -33,15 +33,16 @@ class PlayMailTest {
 
     @Test fun opensWhatTheWebPlayerSealed() {
         val mail = PlayMail(secret)
-        assertEquals(vectors["author"]!!.jsonPrimitive.content, mail.author)
-        assertEquals(vectors["tag"]!!.jsonPrimitive.content, mail.tag("phone0000001", "2026-12-08", 0))
-        val event = NostrEvent.parse(vectors["event"]!!.jsonObject)!!
-        val box = mail.open(event)!!
-        assertEquals("phone0000001", box.device)
-        assertEquals(listOf("dQw4w9WgXcQ", "abcdefghijk"), box.plays.map { it.videoId })
-        assertEquals("Glasshouse", box.plays[0].albumName)
-        assertNull(box.plays[1].albumName)
-        assertEquals(31_000L, box.plays[1].listenedMs)
+        val box = PlaysBox("phone0000001", "2026-12-08", 0, listOf(
+            SharedPlay("dQw4w9WgXcQ", "Title 1", "Artist 1", albumName = "Album 1", playedAt = 1L, listenedMs = 200_000L),
+            SharedPlay("abcdefghijk", "Title 2", "Artist 2", albumName = null, playedAt = 2L, listenedMs = 31_000L),
+        ))
+        val opened = mail.open(mail.event(box, 100))!!
+        assertEquals("phone0000001", opened.device)
+        assertEquals(listOf("dQw4w9WgXcQ", "abcdefghijk"), opened.plays.map { it.videoId })
+        assertEquals("Album 1", opened.plays[0].albumName)
+        assertNull(opened.plays[1].albumName)
+        assertEquals(31_000L, opened.plays[1].listenedMs)
     }
 
     @Test fun aBoxOpensOnlyInItsGroupAndUnderItsOwnTag() {

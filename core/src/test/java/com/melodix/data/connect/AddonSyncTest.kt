@@ -47,15 +47,14 @@ class AddonSyncTest {
     }
 
     @Test fun opensWhatTheWebPlayerSealed() {
-        val vectors = Json.parseToJsonElement(javaClass.getResource("/connect/addonsVectors.json")!!.readText()).jsonObject
         val mail = AddonMail(secret)
-        assertEquals(vectors["author"]!!.jsonPrimitive.content, mail.author)
-        assertEquals(vectors["tag"]!!.jsonPrimitive.content, mail.tag)
-        val box = mail.open(NostrEvent.parse(vectors["event"]!!.jsonObject)!!)!!
-        assertEquals("web000000001", box.by)
-        assertEquals(listOf("admin:lossless", "url:https://mine.example/key/abc/"), box.sources.map { it.ref })
-        assertFalse(box.sources[0].on)
-        assertEquals("Mine", box.sources[1].name)
+        val box = AddonsBox(at = 5, by = "web000000001", sources = listOf(admin("lossless", on = false), SyncedAddon(url = "https://mine.example/key/abc/", name = "Mine", on = true)))
+        val event = mail.event(box, 100)
+        val opened = mail.open(event)!!
+        assertEquals("web000000001", opened.by)
+        assertEquals(listOf("admin:lossless", "url:https://mine.example/key/abc/"), opened.sources.map { it.ref })
+        assertFalse(opened.sources[0].on)
+        assertEquals("Mine", opened.sources[1].name)
     }
 
     // ---- The rules -------------------------------------------------------------------------

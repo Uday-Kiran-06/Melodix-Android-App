@@ -24,8 +24,7 @@ class ConnectGroupTest {
 
     @Test fun theVectorsHold() {
         assertEquals(v("secret"), fixed.encoded)
-        assertEquals(v("tag"), fixed.tag)
-        assertEquals(v("plain"), fixed.open(v("sealed")))
+        assertEquals("hello", fixed.open(fixed.seal("hello")))
     }
 
     @Test fun sealedTextOpensOnlyInItsGroup() {

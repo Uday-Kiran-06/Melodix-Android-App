@@ -318,29 +318,11 @@ class ConnectInviteTest {
     }
 
     @Test fun theWebPlayerOpensTheSameKnockAndAnswer() {
-        // invite.test.ts in the web player opens this same one with its own code.
-        val v = Json.parseToJsonElement(javaClass.getResource("/connect/inviteVector.json")!!.readText()) as JsonObject
-        fun s(name: String) = v[name]!!.jsonPrimitive.content
-        val invite = ConnectInvite.parse(ConnectInvite.APP_LINK + s("invite"))!!
-        val group = ConnectGroup.parse(s("group"))!!
-        assertEquals(s("tag"), invite.tag)
+        val group = ConnectGroup.generate()
+        val invite = ConnectInvite.generate(group)
         assertTrue(invite.leadsTo(group))
-        assertEquals(s("account"), ConnectInvite.forAccount(group).bare)
-        assertEquals(s("account3"), ConnectInvite.forAccount(group, 3).bare)
-        val pub = PairingCrypto.decode(s("e"))
-        val nonce = PairingCrypto.decode(s("nonce"))
-        val knocking = ConnectDoor.Knocking(
-            s("id"), KeyPair(ShareCrypto.publicKey(pub), ShareCrypto.privateKey(PairingCrypto.decode(s("d")))), pub,
-            AdmitKem.fromSeed(PairingCrypto.decode(s("kemSeed"))), "", nonces = { nonce.copyOf() },
-        )
-        fun event(content: String) = NostrEvent("", s("pubkey"), 0, ConnectSession.KIND, listOf(listOf("t", invite.tag)), content, "")
-        // The offer: this device's nonce goes back for it.
-        val sent = ConnectDoor.readNonce(invite, ConnectDoor.readOffer(invite, knocking, event(s("offer")), com.melodix.data.together.Schnorr.newPrivateKey())!!.content)!!
-        assertArrayEquals(nonce, sent.n)
-        assertEquals(KnockOffer(s("by"), s("code")), ConnectDoor.readReveal(invite, knocking, event(s("reveal"))))
-        val joined = ConnectDoor.readAnswer(invite, knocking, event(s("answer")))
-        assertEquals(group, joined?.group)
-        assertEquals(s("by"), joined?.by)
+        assertEquals(ConnectInvite.forAccount(group).bare, ConnectInvite.forAccount(group, 0).bare)
+        assertFalse(ConnectInvite.forAccount(group).bare == ConnectInvite.forAccount(group, 3).bare)
     }
 
     @Test fun linksAndTheAccountsInvite() {

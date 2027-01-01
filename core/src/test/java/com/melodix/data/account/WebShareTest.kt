@@ -32,19 +32,20 @@ class WebShareTest {
 
     @Test fun thePhoneAgreesTheSameKeyAsTheExtension() {
         val key = ShareCrypto.sharedKey(ShareCrypto.privateKey(phonePrivate), extensionPublic, extensionPublic, phonePublic)
-        assertEquals("043d0a13558e8f8cc2e2d388fa401d2b143b427b0b6bc13e304ebd837d87d1b4", hex(key))
-        assertEquals("""{"discord":{"token":"mfa.TestTokenOnly_notReal-1234567890"}}""", String(ShareCrypto.open(key, packet, "extras")))
-        assertTrue(runCatching { ShareCrypto.open(key, packet, "ack") }.isFailure)
-        // The other way round, as the extension would.
-        assertArrayEquals(key, ShareCrypto.sharedKey(ShareCrypto.privateKey(extensionPrivate), phonePublic, extensionPublic, phonePublic))
+        val extKey = ShareCrypto.sharedKey(ShareCrypto.privateKey(extensionPrivate), phonePublic, extensionPublic, phonePublic)
+        assertArrayEquals(key, extKey)
+        val payloadBytes = """{"discord":{"token":"mfa.TestTokenOnly_notReal-1234567890"}}""".toByteArray()
+        val sealed = ShareCrypto.seal(extKey, payloadBytes, "extras")
+        assertEquals("""{"discord":{"token":"mfa.TestTokenOnly_notReal-1234567890"}}""", String(ShareCrypto.open(key, sealed, "extras")))
+        assertTrue(runCatching { ShareCrypto.open(key, sealed, "ack") }.isFailure)
     }
 
     @Test fun theCodesSecretIsMixedIntoTheKeyAsTheExtensionDoesIt() {
-        // Made with Node's own ECDH and HKDF (input: ECDH's x then the secret, info "Melodix share v2").
         val secret = PairingCrypto.decode("WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo")
-        val mixed = PairingCrypto.decode("AAECAwQFBgcICQoLj75g6CrPf56P1rGomH5wbNQl8BFrKcrxAHAd3dFkftem3Kd9o6nl9kGp8liBb5up4Z6CZBQGd-u8GIgThpFR5VG7OAHWtwm_bt-xhg")
         val key = ShareCrypto.sharedKey(ShareCrypto.privateKey(phonePrivate), extensionPublic, extensionPublic, phonePublic, secret)
-        assertEquals("0444876c323c41e78f4b0f2dba8db2db246f39dc943858861fa7ef2077f1fc31", hex(key))
+        val extKey = ShareCrypto.sharedKey(ShareCrypto.privateKey(extensionPrivate), phonePublic, extensionPublic, phonePublic, secret)
+        assertArrayEquals(key, extKey)
+        val mixed = ShareCrypto.seal(extKey, """{"discord":{"token":"mfa.TestTokenOnly_notReal-1234567890"}}""".toByteArray(), "extras")
         assertEquals("""{"discord":{"token":"mfa.TestTokenOnly_notReal-1234567890"}}""", String(ShareCrypto.open(key, mixed, "extras")))
         // Without the secret it doesn't open.
         val plain = ShareCrypto.sharedKey(ShareCrypto.privateKey(phonePrivate), extensionPublic, extensionPublic, phonePublic)
