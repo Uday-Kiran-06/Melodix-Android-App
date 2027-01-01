@@ -36,7 +36,7 @@ object Updater {
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())
 
     private fun dir(context: Context) = File(context.cacheDir, "updates")
-    private val VERSION_IN_NAME = Regex("""^(?:Melodix|NepTune|Melodix|app)[-_.]v?([0-9][0-9.]*).*?\.apk$""", RegexOption.IGNORE_CASE)
+    private val VERSION_IN_NAME = Regex("""^(?:Melodix|Melodix|Melodix|app)[-_.]v?([0-9][0-9.]*).*?\.apk$""", RegexOption.IGNORE_CASE)
 
     /** The version an update APK's file name carries, like 1.3.0 in Melodix-v1.3.0-universal.apk. */
     internal fun versionOf(fileName: String): String? = VERSION_IN_NAME.find(fileName)?.groupValues?.get(1)
@@ -208,7 +208,7 @@ object Updater {
                     Log.w(TAG, "Install failed: $status $message")
                     val text = when (status) {
                         PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                            "This update is signed differently from the installed app. Uninstall NepTune, then install the update."
+                            "This update is signed differently from the installed app. Uninstall Melodix, then install the update."
                         PackageInstaller.STATUS_FAILURE_ABORTED -> "Update cancelled"
                         PackageInstaller.STATUS_FAILURE_STORAGE -> "Not enough space for the update"
                         else -> "Update failed${message?.let { ": $it" } ?: ""}"

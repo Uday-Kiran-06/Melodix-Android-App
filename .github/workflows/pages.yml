@@ -124,10 +124,10 @@ jobs:
           fi
           base="https://justshivv.github.io/Melodix"
           jq --arg base "$base" '
-            (.assets | map(select(.name == "NepTune-iOS.ipa")) + map(select(.name == "Melodix-iOS.ipa")) | first) as $ipa
+            (.assets | map(select(.name == "Melodix-iOS.ipa")) + map(select(.name == "Melodix-iOS.ipa")) | first) as $ipa
             | if $ipa == null then empty else
             {
-              name: "NepTune",
+              name: "Melodix",
               identifier: "io.github.justshivv.melodix",
               subtitle: "A free music player",
               sourceURL: ($base + "/ios/source.json"),
@@ -135,7 +135,7 @@ jobs:
               iconURL: ($base + "/ios/icon.png"),
               tintColor: "FF8A65",
               apps: [{
-                name: "NepTune",
+                name: "Melodix",
                 bundleIdentifier: "com.melodix.ios",
                 developerName: "justshivv",
                 subtitle: "Every song. No ads. No account.",

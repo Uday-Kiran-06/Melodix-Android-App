@@ -49,7 +49,7 @@ export default function ConnectSettingsPage() {
     setError('');
     void joinByInvite(text).then((joined) => {
       setKnocking(false);
-      if (!joined) setError(lastLinkOutdated() ? 'This link no longer works. Make a new one on your other device.' : 'Nobody answered. Open NepTune on the device that made the link.');
+      if (!joined) setError(lastLinkOutdated() ? 'This link no longer works. Make a new one on your other device.' : 'Nobody answered. Open Melodix on the device that made the link.');
     });
   };
 
@@ -83,7 +83,7 @@ export default function ConnectSettingsPage() {
       setPaste('');
       return knock(paste.trim());
     }
-    if (!ConnectGroup.parse(paste)) return setError('That isn’t a devices link. Copy it from NepTune on your phone: Settings › Link a device › Your devices.');
+    if (!ConnectGroup.parse(paste)) return setError('That isn’t a devices link. Copy it from Melodix on your phone: Settings › Link a device › Your devices.');
     setError('');
     // Refused (a group left because its secret got out): kept, with the notice saying why.
     void joinGroup(paste).then((ok) => { if (ok) setPaste(''); });
@@ -126,7 +126,7 @@ export default function ConnectSettingsPage() {
           <div className="min-w-56 flex-1">
             <p className="type-body-emphasized text-primary">Scan this with your phone</p>
             <p className="mt-1 type-callout text-secondary">
-              With the phone’s camera, or in NepTune: Settings › Link a device › In your browser › Your devices › Scan a code.
+              With the phone’s camera, or in Melodix: Settings › Link a device › In your browser › Your devices › Scan a code.
             </p>
             <button className={`${secondary} mt-3 inline-flex items-center gap-2`} onClick={copy} disabled={!link}>
               {copied ? <Check size={16} /> : <Copy size={16} />}
@@ -157,7 +157,7 @@ export default function ConnectSettingsPage() {
             <div className="px-4 py-3">
               <button className={secondary} onClick={() => void newAccountInvite().then(() => setInviteChanged(true))}>Change the account's invite</button>
               <p className="mt-2 type-callout text-secondary">
-                {inviteChanged ? 'The account has a new invite' : 'If someone else may have seen the NepTune Connect playlist. Your devices stay connected; new ones need you to let them in either way.'}
+                {inviteChanged ? 'The account has a new invite' : 'If someone else may have seen the Melodix Connect playlist. Your devices stay connected; new ones need you to let them in either way.'}
               </p>
             </div>
           )}
@@ -208,7 +208,7 @@ export default function ConnectSettingsPage() {
           </section>
         ) : null}
         {view && !view.devices.length && (
-          <p className={settingsUi.footer}>{view.relays ? 'Open NepTune on your phone and it shows up here.' : 'Connecting…'}</p>
+          <p className={settingsUi.footer}>{view.relays ? 'Open Melodix on your phone and it shows up here.' : 'Connecting…'}</p>
         )}
 
         <section className={`${settingsUi.group} mt-5 p-4`}>

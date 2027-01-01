@@ -1,12 +1,12 @@
 {
   "name": "@melodix/desktop",
-  "productName": "NepTune",
-  "description": "NepTune for Windows, macOS and Linux: the web player in its own window, with the extension's work done by the app itself.",
+  "productName": "Melodix",
+  "description": "Melodix for Windows, macOS and Linux: the web player in its own window, with the extension's work done by the app itself.",
   "version": "1.1.0",
   "private": true,
   "type": "module",
   "main": "dist/main/index.cjs",
-  "author": "NepTune",
+  "author": "Melodix",
   "license": "GPL-3.0-only",
   "homepage": "https://github.com/justshivv/Melodix",
   "scripts": {
@@ -32,9 +32,9 @@
     "vite": "^8.3.4"
   },
   "build": {
-    "appId": "com.melodix.neptune",
-    "productName": "NepTune",
-    "copyright": "NepTune contributors, GPL-3.0",
+    "appId": "com.melodix.melodix",
+    "productName": "Melodix",
+    "copyright": "Melodix contributors, GPL-3.0",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -53,7 +53,7 @@
     "electronLanguages": [
       "en-US"
     ],
-    "artifactName": "NepTune-${version}-${os}-${arch}.${ext}",
+    "artifactName": "Melodix-${version}-${os}-${arch}.${ext}",
     "mac": {
       "category": "public.app-category.music",
       "icon": "build/icon.icns",
@@ -85,7 +85,7 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "NepTune"
+      "shortcutName": "Melodix"
     },
     "linux": {
       "icon": "build/icon.png",
@@ -95,8 +95,8 @@
         "deb"
       ],
       "synopsis": "Music from YouTube Music, with lyrics and lossless add-ons",
-      "executableName": "neptune",
-      "maintainer": "NepTune <78946189+justshivv@users.noreply.github.com>"
+      "executableName": "melodix",
+      "maintainer": "Melodix <78946189+justshivv@users.noreply.github.com>"
     },
     "deb": {
       "depends": [

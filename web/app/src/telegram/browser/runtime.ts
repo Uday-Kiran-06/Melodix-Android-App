@@ -4,7 +4,7 @@ import { TDWEB_INSTANCE } from '../names';
 import { BrowserTelegramClient } from './client';
 import type { FetchProgress } from './download';
 import { tdwebFileStore } from './fileCache';
-import { deleteDatabase, KeyValue, openNeptuneDb, StorageUnavailable, USED } from './idb';
+import { deleteDatabase, KeyValue, openMelodixDb, StorageUnavailable, USED } from './idb';
 import { BrowserSecrets } from './secrets';
 import { BrowserTelegram, type TelegramBlob } from './service';
 import { ArtCache, artKv, libraryKv, libraryStorage } from './storage';
@@ -30,7 +30,7 @@ function device() {
   const ua = navigator.userAgent;
   const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Web browser';
   const system = /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Linux/.test(ua) ? 'Linux' : 'Web';
-  return { model: browser, system, appVersion: 'NepTune Web', language: (navigator.language || 'en').split('-')[0] || 'en' };
+  return { model: browser, system, appVersion: 'Melodix Web', language: (navigator.language || 'en').split('-')[0] || 'en' };
 }
 
 /** Telegram where the browser won't keep anything (StorageUnavailable): it says so, and does nothing else. */
@@ -65,7 +65,7 @@ export async function startBrowserTelegram(options: { baseUrl: string; manifest:
   let db: IDBDatabase;
   let secrets: BrowserSecrets;
   try {
-    db = await openNeptuneDb();
+    db = await openMelodixDb();
     secrets = await BrowserSecrets.open({ backend: async () => new KeyValue(db, 'secrets') });
   } catch (error) {
     return unavailable(error instanceof StorageUnavailable ? error.message : new StorageUnavailable().message);

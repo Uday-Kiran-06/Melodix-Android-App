@@ -55,7 +55,7 @@ class DataBackupTest {
         val settings = AppSettings.exportJson()
         AppSettings.updateLibrary { it.copy(downloadWifiOnly = true) }
         return buildJsonObject {
-            put("app", "NepTune")
+            put("app", "Melodix")
             put("settings", settings)
             if (podcasts != null) put("podcasts", podcasts)
         }

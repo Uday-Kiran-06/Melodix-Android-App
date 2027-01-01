@@ -18,7 +18,7 @@ export interface PopupHost {
 
 /** The host, or a stand-in that does nothing (the page opened outside the app). */
 export const popupHost: PopupHost =
-  ((globalThis as { neptunePopup?: PopupHost }).neptunePopup as PopupHost | undefined) ?? {
+  ((globalThis as { melodixPopup?: PopupHost }).melodixPopup as PopupHost | undefined) ?? {
     onState: () => () => {},
     onShown: () => () => {},
     command: () => {},

@@ -193,9 +193,9 @@ enum class ScannedCode {
     /** A TV's code for pairing this phone as its remote: melodix://remote/… */
     REMOTE,
     /** Some other Melodix link. */
-    OTHER_NEPTUNE,
+    OTHER_MELODIX,
     /** Not a Melodix code. */
-    NOT_NEPTUNE;
+    NOT_MELODIX;
 
     companion object {
         fun of(text: String): ScannedCode {
@@ -205,8 +205,8 @@ enum class ScannedCode {
                 t.startsWith("melodix://pair", ignoreCase = true) -> SIGN_IN
                 t.startsWith("https://justshivv.github.io/Melodix/pair/", ignoreCase = true) -> SIGN_IN
                 t.startsWith("melodix://remote", ignoreCase = true) -> REMOTE
-                t.startsWith("melodix://", ignoreCase = true) -> OTHER_NEPTUNE
-                else -> NOT_NEPTUNE
+                t.startsWith("melodix://", ignoreCase = true) -> OTHER_MELODIX
+                else -> NOT_MELODIX
             }
         }
     }

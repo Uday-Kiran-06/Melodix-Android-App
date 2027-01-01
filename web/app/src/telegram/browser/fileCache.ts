@@ -55,7 +55,7 @@ export interface FileStore {
   delete(keys: readonly string[]): Promise<void>;
 }
 
-/** When files were last played (NepTune's own store). */
+/** When files were last played (Melodix's own store). */
 export interface UseLog {
   entries<T>(): Promise<[string, T][]>;
   put(key: string, value: unknown): Promise<void>;

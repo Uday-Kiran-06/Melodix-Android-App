@@ -1,6 +1,6 @@
 import type { KeySafe } from '@melodix/shared/telegram/session';
 import { SEALED_PREFIX } from '../names';
-import { KeyValue, openNeptuneDb, SECRETS, StorageUnavailable } from './idb';
+import { KeyValue, openMelodixDb, SECRETS, StorageUnavailable } from './idb';
 
 /**
  * The browser's keyring for Telegram: the listener's api_id and api_hash and TDLib's database
@@ -37,7 +37,7 @@ export interface SecretBackend {
 }
 
 export async function indexedDbBackend(factory?: IDBFactory): Promise<SecretBackend> {
-  const db = await openNeptuneDb(factory);
+  const db = await openMelodixDb(factory);
   return new KeyValue(db, SECRETS);
 }
 

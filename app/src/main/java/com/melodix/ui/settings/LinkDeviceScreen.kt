@@ -107,9 +107,9 @@ fun LinkDeviceScreen(
                 onRemote()
             }
             // A watch's or TV's devices code asks to add it; any other Melodix link opens.
-            com.melodix.data.remote.ScannedCode.OTHER_NEPTUNE ->
+            com.melodix.data.remote.ScannedCode.OTHER_MELODIX ->
                 if (!com.melodix.ui.account.PairingLinks.receive(view)) com.melodix.ui.Links.receive(view)
-            com.melodix.data.remote.ScannedCode.NOT_NEPTUNE ->
+            com.melodix.data.remote.ScannedCode.NOT_MELODIX ->
                 if (com.melodix.ui.Links.parse(text) != null) com.melodix.ui.Links.receive(view)
                 else Pills.error("That isn't a Melodix code. On the TV, open Settings, then Account, and choose Sign in to show one.", context)
         }

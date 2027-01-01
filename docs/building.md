@@ -1,4 +1,4 @@
-# Building NepTune
+# Building Melodix
 
 Back to the [README](../README.md).
 

@@ -45,7 +45,7 @@ class UpdaterChecksumTest {
     @After fun stop() = server.close()
 
     private fun url(name: String) = "http://127.0.0.1:${server.localPort}/$name"
-    private val asset get() = UpdateCheck.Asset("NepTune-Wear-v9.apk", url("NepTune-Wear-v9.apk"), apk.size.toLong())
+    private val asset get() = UpdateCheck.Asset("Melodix-Wear-v9.apk", url("Melodix-Wear-v9.apk"), apk.size.toLong())
     private fun release(listsSums: Boolean) = UpdateCheck.Release(
         "9", "", "", null, if (listsSums) UpdateCheck.Asset("SHA256SUMS.txt", url("SHA256SUMS.txt"), 0) else null, asset,
     )
@@ -63,7 +63,7 @@ class UpdaterChecksumTest {
 
     @Test fun aListedFileIsKept() {
         val hash = MessageDigest.getInstance("SHA-256").digest(apk).joinToString("") { "%02x".format(it) }
-        sums = "$hash  NepTune-Wear-v9.apk\n"
+        sums = "$hash  Melodix-Wear-v9.apk\n"
         assertEquals(apk.size.toLong(), download(listsSums = true).length())
     }
 }

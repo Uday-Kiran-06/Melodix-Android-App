@@ -169,7 +169,7 @@ internal object Addons {
     /** Adds the listener's own add-on, after reading its manifest. */
     suspend fun add(raw: String) {
         val url = manifestUrl(raw)
-        require(!retired(url)) { "NepTune no longer offers this source." }
+        require(!retired(url)) { "Melodix no longer offers this source." }
         val manifest = AddonProtocol.manifest(text(url))
         val now = saved.value.sources
         // The person's own add-ons kept here only for the other devices count as well.

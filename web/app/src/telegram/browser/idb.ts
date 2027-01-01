@@ -1,12 +1,12 @@
 /**
  * The little of IndexedDB the browser Telegram needs, as promises. Telegram keeps everything in
  * IndexedDB (never localStorage): TDLib's own database and files (tdweb's databases), and
- * NepTune's: the sealed keys, the library, the covers and when each file was last played.
+ * Melodix's: the sealed keys, the library, the covers and when each file was last played.
  */
 
-import { NEPTUNE_DB, SECRETS_STORE } from '../names';
+import { MELODIX_DB, SECRETS_STORE } from '../names';
 
-export { NEPTUNE_DB };
+export { MELODIX_DB };
 const VERSION = 1;
 /** Sealed secrets, and the key that seals them (secrets.ts). */
 export const SECRETS = SECRETS_STORE;
@@ -18,7 +18,7 @@ export const ART = 'art';
 export const USED = 'used';
 
 export class StorageUnavailable extends Error {
-  constructor(message = 'Telegram needs your browser’s normal storage (IndexedDB), which this window doesn’t offer. Private windows often don’t: open NepTune in a normal window to use Telegram.') {
+  constructor(message = 'Telegram needs your browser’s normal storage (IndexedDB), which this window doesn’t offer. Private windows often don’t: open Melodix in a normal window to use Telegram.') {
     super(message);
     this.name = 'StorageUnavailable';
   }
@@ -31,12 +31,12 @@ export function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-/** Opens NepTune's Telegram database, creating its stores the first time; StorageUnavailable when the browser won't. */
-export async function openNeptuneDb(factory: IDBFactory | undefined = globalThis.indexedDB): Promise<IDBDatabase> {
+/** Opens Melodix's Telegram database, creating its stores the first time; StorageUnavailable when the browser won't. */
+export async function openMelodixDb(factory: IDBFactory | undefined = globalThis.indexedDB): Promise<IDBDatabase> {
   if (!factory) throw new StorageUnavailable();
   let request: IDBOpenDBRequest;
   try {
-    request = factory.open(NEPTUNE_DB, VERSION);
+    request = factory.open(MELODIX_DB, VERSION);
   } catch {
     throw new StorageUnavailable();
   }

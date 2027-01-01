@@ -28,7 +28,7 @@ import { fromBase64, toBase64 } from './bytes.ts';
 export type TdObject = Record<string, unknown>;
 
 /**
- * Every TDLib method NepTune may call, in the desktop app and the web player alike: signing in, reading chats and messages,
+ * Every TDLib method Melodix may call, in the desktop app and the web player alike: signing in, reading chats and messages,
  * fetching and deleting the files it fetched, and keeping the listener offline. Nothing
  * that sends, edits, forwards, views, reads, joins, leaves or reacts is here, and the
  * transport refuses any request whose method isn't (assertReadOnly).
@@ -71,12 +71,12 @@ export const EXECUTE_METHODS: readonly string[] = ['setLogVerbosityLevel', 'setL
 
 export class ForbiddenTdlibCall extends Error {
   constructor(method: string) {
-    super(`The Telegram client doesn't call ${method}: NepTune only reads from Telegram`);
+    super(`The Telegram client doesn't call ${method}: Melodix only reads from Telegram`);
     this.name = 'ForbiddenTdlibCall';
   }
 }
 
-/** Throws unless [request] is a read-only call NepTune makes. */
+/** Throws unless [request] is a read-only call Melodix makes. */
 export function assertReadOnly(request: TdObject): void {
   const method = typeOf(request);
   if (!method || !READ_ONLY_METHODS.includes(method)) throw new ForbiddenTdlibCall(method ?? '(nothing)');

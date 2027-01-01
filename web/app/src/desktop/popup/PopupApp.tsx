@@ -98,7 +98,7 @@ export function PopupApp() {
           </div>
         </div>
         <footer className="tp-foot">
-          <button className="tp-pill tp-open" onClick={() => popupHost.openApp()}>Open NepTune</button>
+          <button className="tp-pill tp-open" onClick={() => popupHost.openApp()}>Open Melodix</button>
           <button className="tp-pill tp-quit" onClick={() => popupHost.quit()}>Quit</button>
         </footer>
       </div>

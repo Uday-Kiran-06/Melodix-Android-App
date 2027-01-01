@@ -279,7 +279,7 @@ internal object DesktopConnect {
                 _offers.value = emptyList()
             }
             if (joined == null) {
-                notice(if (outdated) Tr.t("This link no longer works. Make a new one on your other device.") else Tr.t("Nobody answered. Open NepTune on the device that made the link."))
+                notice(if (outdated) Tr.t("This link no longer works. Make a new one on your other device.") else Tr.t("Nobody answered. Open Melodix on the device that made the link."))
                 return@launch
             }
             // The groups the device letting this computer in knows were left: nothing is said under them on the way in.

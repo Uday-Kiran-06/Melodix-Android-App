@@ -1,8 +1,8 @@
-# Builds NepTune for desktop (web/desktop: the web player in an Electron window) for Windows,
+# Builds Melodix for desktop (web/desktop: the web player in an Electron window) for Windows,
 # macOS and Linux, and keeps the installers as workflow artifacts. After each successful Release
 # on main, or run by hand with a tag, it builds that release's commit as the app's version
 # (versionName in app/build.gradle.kts) and attaches the installers to the GitHub release.
-# It's the only desktop app: the Compose app in desktop/ (NepTune Classic) is retired and no
+# It's the only desktop app: the Compose app in desktop/ (Melodix Classic) is retired and no
 # longer built.
 name: Electron desktop
 
@@ -58,7 +58,7 @@ jobs:
           fi
           # Release also runs on later pushes to main, skipping a version already out: those don't
           # rebuild a release's installers. Running this by hand does, and replaces them.
-          if [ -z "$INPUT_TAG" ] && gh release view "$tag" --json assets -q '.assets[].name' | grep -q -- "^NepTune-desktop-$tag-SHA256SUMS\.txt$"; then
+          if [ -z "$INPUT_TAG" ] && gh release view "$tag" --json assets -q '.assets[].name' | grep -q -- "^Melodix-desktop-$tag-SHA256SUMS\.txt$"; then
             echo "::notice::$tag already has its desktop installers."
             exit 0
           fi
@@ -92,7 +92,7 @@ jobs:
         run: |
           v="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
           node -e "const f='web/desktop/package.json',p=JSON.parse(require('fs').readFileSync(f,'utf8'));p.version=process.argv[1];require('fs').writeFileSync(f,JSON.stringify(p,null,2)+'\n')" "$v"
-          echo "Building NepTune $v"
+          echo "Building Melodix $v"
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -124,15 +124,15 @@ jobs:
       - name: The Mac apps are signed whole, and start
         if: runner.os == 'macOS'
         run: |
-          for app in release/mac*/NepTune.app; do codesign --verify --deep --strict --verbose=2 "$app"; done
-          release/mac-arm64/NepTune.app/Contents/MacOS/NepTune > start.log 2>&1 & pid=$!
+          for app in release/mac*/Melodix.app; do codesign --verify --deep --strict --verbose=2 "$app"; done
+          release/mac-arm64/Melodix.app/Contents/MacOS/Melodix > start.log 2>&1 & pid=$!
           sleep 15
           kill -0 "$pid" || { cat start.log; exit 1; }
           kill "$pid"
         working-directory: web/desktop
       - uses: actions/upload-artifact@v4
         with:
-          name: neptune-desktop-${{ matrix.name }}
+          name: melodix-desktop-${{ matrix.name }}
           path: |
             web/desktop/release/*.exe
             web/desktop/release/*.dmg
@@ -155,7 +155,7 @@ jobs:
           path: repo
       - uses: actions/download-artifact@v4
         with:
-          pattern: neptune-desktop-*
+          pattern: melodix-desktop-*
           path: installers
           merge-multiple: true
       - name: Checksums
@@ -165,13 +165,13 @@ jobs:
           set -euo pipefail
           cd installers
           ls -la
-          sha256sum * > "NepTune-desktop-$TAG-SHA256SUMS.txt"
+          sha256sum * > "Melodix-desktop-$TAG-SHA256SUMS.txt"
       # The signature the app checks before it runs an update (docs/desktop-updates.md).
       - name: Sign the list for in-app updates
         env:
           TAG: ${{ needs.release.outputs.tag }}
           DESKTOP_UPDATE_SIGNING_KEY: ${{ secrets.DESKTOP_UPDATE_SIGNING_KEY }}
-        run: repo/scripts/release/sign-update-sums.sh "installers/NepTune-desktop-$TAG-SHA256SUMS.txt" repo
+        run: repo/scripts/release/sign-update-sums.sh "installers/Melodix-desktop-$TAG-SHA256SUMS.txt" repo
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -14,7 +14,7 @@ export type { TdwebManifest };
  * the read-only calls in READ_ONLY_METHODS can reach TDLib through this transport.
  */
 
-/** tdweb's TdClient, as far as NepTune uses it. */
+/** tdweb's TdClient, as far as Melodix uses it. */
 export interface TdwebClient {
   send(query: TdObject): Promise<TdObject>;
   /** tdweb calls this itself when another tab's TdClient takes the same database over. */
@@ -92,7 +92,7 @@ export function withWorkerBase(ctor: TdwebConstructor, baseUrl: string): TdwebCo
 export interface TdwebTransport extends TdTransport {
   /** TDLib closed (authorizationStateClosed). */
   closed: Promise<void>;
-  /** TDLib was closed because another tab's NepTune took its database over. */
+  /** TDLib was closed because another tab's Melodix took its database over. */
   closedElsewhere(): boolean;
   /** The worker, stopped outright (after a close that didn't finish). */
   terminate(): void;

@@ -61,13 +61,13 @@ export function AddonVerification({ origin }: { origin: string }) {
     {until > 0 && !pair && <button className={button} onClick={() => void disconnectVerification(origin).then(() => { setUntil(0); setMessage('This browser’s local key and session were removed.'); })}>Disconnect browser</button>}
     {pair && <div className="mt-3 space-y-3">
       {mode === 'phone' ? <>
-        <p className="text-secondary">Opening NepTune to approve… If nothing happens, tap the button. Approve only when the app shows this same code.</p>
+        <p className="text-secondary">Opening Melodix to approve… If nothing happens, tap the button. Approve only when the app shows this same code.</p>
         <p>Confirmation code: <strong className="font-mono tracking-widest">{pair.code}</strong></p>
-        <a className={button} href={pair.link}>Open NepTune to approve</a>{' '}
+        <a className={button} href={pair.link}>Open Melodix to approve</a>{' '}
         <button className={button} onClick={() => setMode('qr')}>Use a QR code instead</button>
       </> : <>
-        <p className="text-secondary">Scan this with your phone camera. NepTune opens with the approval sheet; approve only when it shows this same code.</p>
-        {qr && <div className="size-44 rounded-[16px] bg-white p-3" role="img" aria-label="QR code that opens the NepTune approval sheet" dangerouslySetInnerHTML={{ __html: qr }} />}
+        <p className="text-secondary">Scan this with your phone camera. Melodix opens with the approval sheet; approve only when it shows this same code.</p>
+        {qr && <div className="size-44 rounded-[16px] bg-white p-3" role="img" aria-label="QR code that opens the Melodix approval sheet" dangerouslySetInnerHTML={{ __html: qr }} />}
         <p>Confirmation code: <strong className="font-mono tracking-widest">{pair.code}</strong></p>
         <button className={button} onClick={() => setMode('phone')}>This is my phone</button>{' '}
         <button className={button} onClick={() => void navigator.clipboard.writeText(pair.link).then(() => setMessage('Approval link copied. Open it on your verified device.')).catch(() => setMessage('Copy the approval link below.'))}>Copy approval link</button>

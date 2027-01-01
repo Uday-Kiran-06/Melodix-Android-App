@@ -1,4 +1,4 @@
-# NepTune beta
+# Melodix beta
 
 Beta builds go only to testers in a private Discord channel. They are never
 put on GitHub Releases, so the app's update check doesn't offer them to anyone
@@ -12,8 +12,8 @@ else.
    for example `1.3.0-beta.1`, then `1.3.0-beta.2`. With the version left
    empty it's the version after the latest release. It tags the commit
    `beta/1.3.0-beta.1`.
-3. The APKs go to the `neptune-beta` R2 bucket under a new random link. The
-   `neptune-beta` Worker (in `beta-downloads/`) serves only exact file links,
+3. The APKs go to the `melodix-beta` R2 bucket under a new random link. The
+   `melodix-beta` Worker (in `beta-downloads/`) serves only exact file links,
    lists nothing, and refuses files older than 30 days. The bucket deletes
    them after 30 days as well.
 4. The links are posted to the beta channel through its webhook, mentioning

@@ -86,7 +86,7 @@ export class TrayPopup {
       fullscreenable: false,
       skipTaskbar: true,
       alwaysOnTop: true,
-      title: 'NepTune',
+      title: 'Melodix',
       webPreferences: {
         session: this.options.session,
         preload: this.options.preload,

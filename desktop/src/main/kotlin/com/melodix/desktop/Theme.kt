@@ -180,8 +180,8 @@ private fun rememberType(settings: com.melodix.data.settings.ThemeSettings): Typ
     val family = when (settings.font) {
         AppFont.SERIF -> FontFamily.Serif
         AppFont.MONO -> FontFamily.Monospace
-        // NepTune's own typeface, the default here (the default choice, SYSTEM, and OUTFIT alike):
-        // the system's sans (DejaVu on Linux, Segoe on Windows) looked unlike the rest of NepTune.
+        // Melodix's own typeface, the default here (the default choice, SYSTEM, and OUTFIT alike):
+        // the system's sans (DejaVu on Linux, Segoe on Windows) looked unlike the rest of Melodix.
         else -> Outfit
     }
     // The weight floor a little lighter than the phone's for Medium: Outfit at 500 reads heavy at a desktop's sizes.
