@@ -248,8 +248,9 @@ internal val SETTINGS_CATEGORIES = listOf(
         ),
     ),
     SettingsCategory(
-        "about", "About", "Source code and help", AppIcons.Info,
+        "about", "About", "Developer, source code and help", AppIcons.Info,
         listOf(
+            "Developers" to listOf("Uday Kiran"),
             "Community" to listOf("Source code"),
             "Help" to listOf("Show the welcome again", "Export diagnostics"),
         ),

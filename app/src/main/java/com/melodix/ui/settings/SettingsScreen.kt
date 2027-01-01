@@ -3021,10 +3021,15 @@ private fun settingsSections(
                 Entry("Check for updates automatically", "update new version release auto") {
                     ToggleRow("Check for updates automatically", ui.checkForUpdates, { v -> AppSettings.updateUi { it.copy(checkForUpdates = v) }; com.melodix.data.UpdateCheck.schedule(context) }, summary = "Checks GitHub for new versions and offers updates", icon = ImageVector.vectorResource(AppIcons.Autorenew))
                 },
+                Entry("Uday Kiran", "github developer creator uday kiran") {
+                    NavRow("Uday Kiran", {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/Uday-Kiran-06".toUri())) }
+                    }, summary = "github.com/Uday-Kiran-06", icon = ImageVector.vectorResource(AppIcons.Code))
+                },
                 Entry("Source code", "github open source license gpl") {
                     NavRow("Source code", {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, links.github.toUri())) }
-                    }, summary = links.github.removePrefix("https://").trimEnd('/') + " · GPL v3", icon = ImageVector.vectorResource(AppIcons.Code))
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/Uday-Kiran-06/Melodix-Android-App".toUri())) }
+                    }, summary = "github.com/Uday-Kiran-06/Melodix-Android-App · GPL v3", icon = ImageVector.vectorResource(AppIcons.Code))
                 },
                 Entry("Export diagnostics", "log share troubleshooting bug report") {
                     NavRow("Export diagnostics", {
