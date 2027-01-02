@@ -907,7 +907,7 @@ data class PlaybackSettings(
      * Skip the non-music parts of music videos, from SponsorBlock. On by default, and saved
      * under a new name so it goes on once for everyone.
      */
-    @SerialName("skipNonMusicOff")
+    @SerialName("skipNonMusicOn")
     val sponsorBlock: Boolean = true,
     /** SponsorBlock categories to skip, by API name. */
     val sponsorBlockCategories: Set<String> = DEFAULT_SPONSORBLOCK_CATEGORIES,
